@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARK: Survival Evolved — Server Join Guide</title>
+  <style>
+    :root {
+      --bg: #0b111b;
+      --bg-card: #131c2b;
+      --bg-card-2: #192436;
+      --border: #26354d;
+      --text: #e8eef7;
+      --muted: #93a4bd;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.18);
+      --green: #34d399;
+      --amber: #fbbf24;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at top center, #132238 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+      padding: 20px 14px 48px;
+    }
+
+    /* Visually hidden radios/checkboxes (works even when JS is blocked) */
+    .sr-input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+      width: 0;
+      height: 0;
+    }
+
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    /* Pure-CSS Language Switching */
+    #lang-en:checked ~ .container .es { display: none !important; }
+    #lang-es:checked ~ .container .en { display: none !important; }
+
+    #lang-en:checked ~ .container .lbl-en,
+    #lang-es:checked ~ .container .lbl-es {
+      background: var(--accent);
+      color: #07121e;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+    }
+
+    /* Pure-CSS Tab Switching */
+    .tab-panel { display: none; }
+
+    #tab-steam:checked ~ .container #panel-steam,
+    #tab-ark:checked ~ .container #panel-ark,
+    #tab-trouble:checked ~ .container #panel-trouble {
+      display: block;
+      animation: fadeIn 0.2s ease;
+    }
+
+    #tab-steam:checked ~ .container .lbl-steam,
+    #tab-ark:checked ~ .container .lbl-ark,
+    #tab-trouble:checked ~ .container .lbl-trouble {
+      background: var(--accent);
+      color: #07121e;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.28);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-glow);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 5px 11px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-top: 4px;
+    }
+
+    /* Language Pill */
+    .lang-pill {
+      display: inline-flex;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .lang-btn {
+      display: inline-block;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.82rem;
+      padding: 7px 15px;
+      border-radius: 999px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: all 0.2s ease;
+    }
+
+    /* Quick Copy Cards */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .info-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .info-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .info-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .info-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: #ffffff;
+      word-break: break-all;
+      user-select: all;
+      -webkit-user-select: all;
+    }
+
+    .copy-btn {
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      background: var(--accent);
+      color: #07121e;
+      border-color: var(--accent);
+    }
+
+    .copy-btn.copied {
+      background: var(--green);
+      color: #062117;
+      border-color: var(--green);
+    }
+
+    .info-note {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 6px;
+      border-radius: var(--radius);
+      margin-bottom: 18px;
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      flex: 1;
+      min-width: 120px;
+      text-align: center;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 10px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    /* Cards & Pure-CSS Checklists */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .step-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .step-label:hover { border-color: var(--accent); }
+
+    .step-check {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 2px solid var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: transparent;
+      transition: all 0.15s ease;
+    }
+
+    .step-box:checked + .step-label {
+      border-color: rgba(52, 211, 153, 0.45);
+      opacity: 0.7;
+    }
+
+    .step-box:checked + .step-label .step-check {
+      background: var(--green);
+      border-color: var(--green);
+      color: #062117;
+    }
+
+    .step-box:checked + .step-label .step-text {
+      text-decoration: line-through;
+    }
+
+    .step-text { font-size: 0.95rem; }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 0.88em;
+    }
+
+    /* UI Mockups */
+    .mockup {
+      background: #0d131d;
+      border: 1px solid #2c3d59;
+      border-radius: 12px;
+      overflow: hidden;
+      margin-top: 16px;
+    }
+
+    .mockup-bar {
+      background: #1a2434;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      border-bottom: 1px solid #2c3d59;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #475569;
+      display: inline-block;
+    }
+
+    .mockup-body { padding: 16px; font-size: 0.88rem; }
+
+    .steam-menu {
+      display: flex;
+      gap: 14px;
+      border-bottom: 1px solid #253348;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      flex-wrap: wrap;
+    }
+
+    .steam-highlight {
+      color: #fff;
+      background: var(--accent-glow);
+      border: 1px solid var(--accent);
+      padding: 1px 7px;
+      border-radius: 5px;
+      font-weight: 700;
+    }
+
+    .steam-dialog {
+      background: #172130;
+      border: 1px solid #324663;
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .fake-input {
+      background: #0b111b;
+      border: 1px solid var(--accent);
+      color: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+
+    .fake-btn-row { display: flex; justify-content: flex-end; gap: 8px; }
+
+    .fake-btn {
+      background: #253348;
+      color: var(--text);
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .fake-btn.primary { background: var(--accent); color: #07121e; }
+
+    .ark-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #162233;
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 12px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .ark-filter {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .ark-pill {
+      background: #1e2d42;
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    /* Callout */
+    .callout {
+      background: rgba(251, 191, 36, 0.09);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 0.9rem;
+      color: #fde68a;
+    }
+
+    .callout strong { color: var(--amber); }
+
+    /* Native HTML Accordion (details/summary — zero JS needed) */
+    .accordion { display: flex; flex-direction: column; gap: 10px; }
+
+    details.acc-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    details.acc-item summary {
+      list-style: none;
+      padding: 15px 18px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      user-select: none;
+    }
+
+    details.acc-item summary::-webkit-details-marker { display: none; }
+
+    details.acc-item summary::after {
+      content: "+";
+      color: var(--accent);
+      font-size: 1.25rem;
+      font-weight: 700;
+      transition: transform 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    details.acc-item[open] summary::after {
+      transform: rotate(45deg);
+    }
+
+    .acc-content {
+      padding: 12px 18px 16px;
+      color: var(--muted);
+      font-size: 0.92rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .acc-content ul { padding-left: 18px; }
+    .acc-content li { margin-bottom: 6px; }
+
+    .footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-top: 26px;
+    }
+
+    @media (max-width: 520px) {
+      h1 { font-size: 1.45rem; }
+      .card { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Pure CSS State Controls (work even when JS is disabled) -->
+  <input type="radio" name="lang" id="lang-en" class="sr-input" checked />
+  <input type="radio" name="lang" id="lang-es" class="sr-input" />
+
+  <input type="radio" name="tab" id="tab-steam" class="sr-input" checked />
+  <input type="radio" name="tab" id="tab-ark" class="sr-input" />
+  <input type="radio" name="tab" id="tab-trouble" class="sr-input" />
+
+  <div class="container">
+    <header class="header">
+      <div>
+        <div class="brand-badge">ARK: Survival Evolved • Steam PC</div>
+        <h1>
+          <span class="en">Server Join Guide</span>
+          <span class="es">Guía para Unirse al Servidor</span>
+        </h1>
+        <p class="subtitle">
+          <span class="en">Follow these quick steps to add the server in Steam and jump right in.</span>
+          <span class="es">Sigue estos pasos rápidos para agregar el servidor en Steam y entrar a jugar.</span>
+        </p>
+      </div>
+
+      <div class="lang-pill" role="group" aria-label="Language">
+        <label for="lang-en" class="lang-btn lbl-en">EN</label>
+        <label for="lang-es" class="lang-btn lbl-es">ES</label>
+      </div>
+    </header>
+
+    <!-- Quick Copy Cards -->
+    <section class="info-grid">
+      <div class="info-card">
+        <div class="info-label">
+          <span class="en">Server Address (IP : Port)</span>
+          <span class="es">Dirección del Servidor (IP : Puerto)</span>
+        </div>
+        <div class="info-row">
+          <span class="info-value">147.185.221.222:15401</span>
+          <button type="button" class="copy-btn" onclick="copyText('147.185.221.222:15401', this)">
+            <span class="en">Copy</span><span class="es">Copiar</span>
+          </button>
+        </div>
+        <div class="info-note">
+          <span class="en">Use this in Steam Favorites (includes port 15401).</span>
+          <span class="es">Úsala en Favoritos de Steam (incluye el puerto 15401).</span>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <div class="info-label">
+          <span class="en">Server Password</span>
+          <span class="es">Contraseña del Servidor</span>
+        </div>
+        <div class="info-row">
+          <span class="info-value">JoinPass</span>
+          <button type="button" class="copy-btn" onclick="copyText('JoinPass', this)">
+            <span class="en">Copy</span><span class="es">Copiar</span>
+          </button>
+        </div>
+        <div class="info-note">
+          <span class="en">Case-sensitive. Map: <strong>TheIsland</strong></span>
+          <span class="es">Distingue mayúsculas/minúsculas. Mapa: <strong>TheIsland</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tabs -->
+    <nav class="tabs" role="tablist">
+      <label for="tab-steam" class="tab-btn lbl-steam">
+        <span class="en">1. Add to Steam</span><span class="es">1. Agregar a Steam</span>
+      </label>
+      <label for="tab-ark" class="tab-btn lbl-ark">
+        <span class="en">2. Join in ARK</span><span class="es">2. Entrar en ARK</span>
+      </label>
+      <label for="tab-trouble" class="tab-btn lbl-trouble">
+        <span class="en">3. Troubleshooting</span><span class="es">3. Problemas</span>
+      </label>
+    </nav>
+
+    <!-- TAB 1: STEAM -->
+    <section id="panel-steam" class="tab-panel">
+      <div class="card">
+        <h2 class="card-title">
+          <span class="en">Step 1: Add the Server to Steam Favorites</span>
+          <span class="es">Paso 1: Agrega el Servidor a Favoritos en Steam</span>
+        </h2>
+
+        <div class="step-list">
+          <div>
+            <input type="checkbox" id="s1" class="sr-input step-box" />
+            <label for="s1" class="step-label">
+              <span class="step-check">✓</span>
+              <span class="step-text">
+                <span class="en">Open the <strong>Steam</strong> desktop app on your PC.</span>
+                <span class="es">Abre la aplicación de escritorio de <strong>Steam</strong> en tu PC.</span>
+              </span>
+            </label>
+          </div>
+
+          <div>
+            <input type="checkbox" id="s2" class="sr-input step-box" />
+            <label for="s2" class="step-label">
+              <span class="step-check">✓</span>
+              <span class="step-text">
+                <span class="en">In the top-left menu bar, click <strong>View</strong> → <strong>Game Servers</strong>.</span>
+                <span class="es">En el menú superior izquierdo, haz clic en <strong>Ver</strong> → <strong>Servidores de juegos</strong>.</span>
+              </span>
+            </label>
+          </div>
+
+          <div>
+            <input type="checkbox" id="s3" class="sr-input step-box" />
+            <label for="s3" class="step-label">
+              <span class="step-check">✓</span>
+              <span class="step-text">
+                <span class="en">Select the <strong>Favorites</strong> tab, then click the <strong>+</strong> button at the bottom.</span>
+                <span class="es">Selecciona la pestaña <strong>Favoritos</strong> y haz clic en el botón <strong>+</strong> abajo.</span>
+              </span>
+            </label>
+          </div>
+
+          <div>
+            <input type="checkbox" id="s4" class="sr-input step-box" />
+            <label for="s4" class="step-label">
+              <span class="step-check">✓</span>
+              <span class="step-text">
+                <span class="en">Paste <code>147.185.221.222:15401</code> and click <strong>OK</strong>.</span>
+                <span class="es">Pega <code>147.185.221.222:15401</code> y haz clic en <strong>Aceptar</strong>.</span>
+              </span>
+            </label>
+          </div>
+
+          <div>
+            <input type="checkbox" id="s5" class="sr-input step-box" />
+            <label for="s5" class="step-label">
+              <span class="step-check">✓</span>
+              <span class="step-text">
+                <span class="en">Confirm the server appears in the list showing the map <code>TheIsland</code>.</span>
+                <span class="es">Confirma que el servidor aparece en la lista con el mapa <code>TheIsland</code>.</span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Steam Visual Mockup -->
+        <div class="mockup">
+          <div class="mockup-bar">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            <span class="en">Steam — Game Servers → Favorites</span>
+            <span class="es">Steam — Servidores de juegos → Favoritos</span>
+          </div>
+          <div class="mockup-body">
+            <div class="steam-menu">
+              <span>Steam</span>
+              <span class="steam-highlight">
+                <span class="en">View → Game Servers</span>
+                <span class="es">Ver → Servidores de juegos</span>
+              </span>
+              <span><span class="en">Friends</span><span class="es">Amigos</span></span>
+              <span><span class="en">Games</span><span class="es">Juegos</span></span>
+            </div>
+            <div class="steam-dialog">
+              <div style="font-weight:700;">
+                <span class="en">Add Server by IP Address (+)</span>
+                <span class="es">Agregar Servidor por Dirección IP (+)</span>
+              </div>
+              <div class="fake-input">147.185.221.222:15401</div>
+              <div class="fake-btn-row">
+                <span class="fake-btn"><span class="en">Cancel</span><span class="es">Cancelar</span></span>
+                <span class="fake-btn primary"><span class="en">OK</span><span class="es">Aceptar</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ARK -->
+    <section id="panel-ark" class="tab-panel">
+      <div class="card">
+        <h2 class="card-title">
+          <span class="en">Step 2: Join from Inside ARK</span>
+          <span class="es">Paso 2: Únete desde Dentro de ARK</span>
+        </h2>
+
+        <div class="step-list">
+          <div>
+            <input type="checkbox" id="a1" class="sr-input step-box" />
+            <label for="a1" class="step-label">
+              <span class="step-check">✓</span>
+              <span class="step-text">
+                <span class="en">Launch <strong>ARK: Survival Evolved</strong> from Steam and click <strong>Join ARK</strong>.</span>
+                <span class="es">Abre <strong>ARK: Survival Evolved</strong> desde Steam y haz clic en <strong>Unirse a ARK</strong>.</span>
+              </span>
+            </label>
+          </div>
+
+          <div>
+            <input type="checkbox" id="a2" class="sr-input step-box" />
+            <label for="a2" class="step-label">
+              <span class="step-check">✓</span>
+              <span class="step-text">
+                <span class="en">In the bottom-left corner, change <strong>Session Filter</strong> to <strong>Favorites</strong>.</span>
+                <span class="es">En la esquina inferior izquierda, cambia <strong>Filtro de sesión</strong> a <strong>Favoritos</strong>.</span>
+              </span>
+            </label>
+          </div>
+
+          <div>
+            <input type="checkbox" id="a3" class="sr-input step-box" />
+            <label for="a3" class="step-label">
+              <span class="step-check">✓</span>
+              <span class="step-text">
+                <span class="en">Click the server in the list, hit <strong>Join</strong>, and enter password <code>JoinPass</code>.</span>
+                <span class="es">Selecciona el servidor, haz clic en <strong>Unirse</strong> e ingresa la contraseña <code>JoinPass</code>.</span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- ARK Visual Mockup -->
+        <div class="mockup">
+          <div class="mockup-bar">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            <span class="en">ARK: Survival Evolved — Session Browser</span>
+            <span class="es">ARK: Survival Evolved — Buscador de Sesiones</span>
+          </div>
+          <div class="mockup-body">
+            <div class="ark-row">
+              <div>
+                <div style="font-weight:800; color:#fff;">🔒 ARK Dedicated Server</div>
+                <div style="font-size:0.8rem; color:var(--muted);">Map: TheIsland • 147.185.221.222:15401</div>
+              </div>
+              <span class="fake-btn primary"><span class="en">JOIN</span><span class="es">UNIRSE</span></span>
+            </div>
+            <div class="ark-filter">
+              <span><span class="en">Session Filter:</span><span class="es">Filtro de sesión:</span></span>
+              <span class="ark-pill"><span class="en">Favorites ▾</span><span class="es">Favoritos ▾</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout">
+        <span class="en"><strong>Pro Tip:</strong> Always join from inside ARK's <em>Favorites</em> menu instead of clicking "Connect" in Steam—Steam's direct connect button often fails on password-protected ARK servers.</span>
+        <span class="es"><strong>Consejo:</strong> Únete siempre desde el menú de <em>Favoritos</em> dentro de ARK en lugar de usar el botón "Conectar" de Steam, ya que Steam suele fallar con servidores protegidos por contraseña.</span>
+      </div>
+    </section>
+
+    <!-- TAB 3: TROUBLESHOOTING -->
+    <section id="panel-trouble" class="tab-panel">
+      <div class="accordion">
+        <details class="acc-item" open>
+          <summary>
+            <span class="en">Steam says "Server Not Responding"</span>
+            <span class="es">Steam dice "El servidor no responde"</span>
+          </summary>
+          <div class="acc-content">
+            <ul class="en">
+              <li>Make sure you pasted the full address with the port: <code>147.185.221.222:15401</code> (no extra spaces).</li>
+              <li>Click <strong>Refresh</strong> in Steam's Favorites tab.</li>
+              <li>If the server just restarted, wait 3–5 minutes for the map to finish loading and try again.</li>
+            </ul>
+            <ul class="es">
+              <li>Asegúrate de pegar la dirección completa con el puerto: <code>147.185.221.222:15401</code> (sin espacios extra).</li>
+              <li>Haz clic en <strong>Actualizar</strong> en la pestaña de Favoritos de Steam.</li>
+              <li>Si el servidor se acaba de reiniciar, espera de 3 a 5 minutos a que cargue el mapa e intenta de nuevo.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="acc-item">
+          <summary>
+            <span class="en">"Connection Timed Out" or Invalid Password</span>
+            <span class="es">"Tiempo de conexión agotado" o contraseña incorrecta</span>
+          </summary>
+          <div class="acc-content">
+            <ul class="en">
+              <li>Join from inside ARK (<strong>Join ARK → Session Filter: Favorites</strong>) rather than Steam's Connect button.</li>
+              <li>Double-check the password <code>JoinPass</code> — it is <strong>case-sensitive</strong>.</li>
+            </ul>
+            <ul class="es">
+              <li>Entra desde dentro de ARK (<strong>Unirse a ARK → Filtro de sesión: Favoritos</strong>) en vez del botón Conectar de Steam.</li>
+              <li>Verifica la contraseña <code>JoinPass</code> — distingue <strong>mayúsculas y minúsculas</strong>.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="acc-item">
+          <summary>
+            <span class="en">Game freezes for 5+ minutes on launch</span>
+            <span class="es">El juego se congela más de 5 minutos al iniciar</span>
+          </summary>
+          <div class="acc-content">
+            <ul class="en">
+              <li>A recent ARK patch (Aquatica) causes long freezes on startup for many players.</li>
+              <li><strong>Fix:</strong> In Steam, right-click ARK → <strong>Properties</strong> → <strong>Betas</strong> → select <code>preaquatica</code> (make sure everyone and the server use the same branch).</li>
+              <li>If you can't reach the settings menu, add <code>-resetresolution</code> to Steam Launch Options.</li>
+            </ul>
+            <ul class="es">
+              <li>Un parche reciente de ARK (Aquatica) provoca bloqueos largos al iniciar para muchos jugadores.</li>
+              <li><strong>Solución:</strong> En Steam, clic derecho en ARK → <strong>Propiedades</strong> → <strong>Betas</strong> → elige <code>preaquatica</code> (todos y el servidor deben usar la misma rama).</li>
+              <li>Si no puedes abrir los ajustes, agrega <code>-resetresolution</code> en Parámetros de lanzamiento en Steam.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="acc-item">
+          <summary>
+            <span class="en">"Version Mismatch" error when joining</span>
+            <span class="es">Error de "Versión incompatible" (Version Mismatch)</span>
+          </summary>
+          <div class="acc-content">
+            <ul class="en">
+              <li>Make sure Steam has finished downloading any pending ARK updates.</li>
+              <li>If you recently updated and still get this error, message the server host so the server can be updated to match.</li>
+            </ul>
+            <ul class="es">
+              <li>Asegúrate de que Steam haya terminado de descargar las actualizaciones pendientes de ARK.</li>
+              <li>Si acabas de actualizar y sigue saliendo el error, avisa al administrador para actualizar el servidor.</li>
+            </ul>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span class="en">Tap any step to check it off • Ready for desktop &amp; mobile</span>
+      <span class="es">Toca cualquier paso para marcarlo • Listo para PC y móvil</span>
+    </footer>
+  </div>
+
+  <script>
+    function copyText(text, btn) {
+      var done = function () {
+        btn.classList.add("copied");
+        setTimeout(function () { btn.classList.remove("copied"); }, 1200);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    }
+  </script>
+</body>
+</html>
