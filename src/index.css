@@ -1,0 +1,170 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Oxygen, Ubuntu, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  --color-void: #050712;
+  --color-vice-pink: #ff4f8b;
+  --color-vice-coral: #ff7a59;
+  --color-vice-gold: #ffd166;
+  --color-vice-violet: #8b5cf6;
+  --color-lagoon: #00e5ff;
+  --color-lagoon-soft: #67e8f9;
+}
+
+@layer base {
+  html {
+    background-color: #050712;
+    color: #f8fafc;
+    color-scheme: dark;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: #050712;
+    overflow-x: clip;
+    min-height: 100vh;
+    overscroll-behavior-y: none;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 2px solid #67e8f9;
+    outline-offset: 2px;
+  }
+}
+
+/* Apple-grade frosted glass with opaque fallback for older browsers */
+.glass {
+  background: linear-gradient(
+    180deg,
+    rgba(24, 28, 56, 0.58) 0%,
+    rgba(10, 13, 30, 0.62) 100%
+  );
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 24px 60px -24px rgba(0, 0, 0, 0.72);
+}
+
+.glass-strong {
+  background: linear-gradient(
+    180deg,
+    rgba(19, 22, 46, 0.78) 0%,
+    rgba(9, 11, 24, 0.82) 100%
+  );
+  backdrop-filter: blur(32px) saturate(180%);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 30px 80px -30px rgba(0, 0, 0, 0.85);
+}
+
+.glass-pill {
+  background: rgba(12, 16, 36, 0.62);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background: rgba(14, 18, 38, 0.94);
+  }
+  .glass-strong {
+    background: rgba(11, 14, 30, 0.96);
+  }
+  .glass-pill {
+    background: rgba(12, 16, 36, 0.92);
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background: rgba(14, 18, 38, 0.94);
+  }
+  .glass-strong {
+    background: rgba(11, 14, 30, 0.96);
+  }
+  .glass-pill {
+    background: rgba(12, 16, 36, 0.92);
+  }
+}
+
+/* Vivid Vice Sunset / ARK Cyan gradients */
+.text-vice-gradient {
+  background: linear-gradient(108deg, #fff6e5 0%, #ffd166 26%, #ff7a59 58%, #ff4f8b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.text-ark-gradient {
+  background: linear-gradient(105deg, #e0faff 0%, #67e8f9 42%, #ff7a59 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.btn-vice {
+  background: linear-gradient(125deg, #ff4f8b 0%, #ff7a59 52%, #ffb347 100%);
+  box-shadow:
+    0 12px 32px -8px rgba(255, 79, 139, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.btn-vice:hover {
+  box-shadow:
+    0 16px 40px -6px rgba(255, 79, 139, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* Ambient Vice grid/glow */
+.bg-aurora {
+  background:
+    radial-gradient(62% 48% at 18% 12%, rgba(255, 79, 139, 0.16) 0%, transparent 65%),
+    radial-gradient(55% 45% at 86% 18%, rgba(0, 229, 255, 0.14) 0%, transparent 65%),
+    radial-gradient(50% 44% at 52% 92%, rgba(139, 92, 246, 0.14) 0%, transparent 70%);
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #050712;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  border: 2px solid #050712;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 122, 89, 0.48);
+}
