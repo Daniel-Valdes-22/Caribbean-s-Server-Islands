@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import { Environment, OrbitControls, useGLTF, useTexture } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import type { LightingMood } from '../content';
@@ -12,6 +12,29 @@ interface IslandSceneProps {
   interactiveTouch?: boolean;
   isTouchDevice?: boolean;
 }
+
+const BASE = import.meta.env.BASE_URL;
+const MODEL_URLS = {
+  trex: `${BASE}models/trex.glb`,
+  triceratops: `${BASE}models/triceratops.glb`,
+  pterodactyl: `${BASE}models/pterodactyl.glb`,
+  brachiosaurus: `${BASE}models/brachiosaurus.glb`,
+  palmCurved: `${BASE}models/palm-curved.glb`,
+  palmCoconut: `${BASE}models/palm-coconut.glb`,
+  campfire: `${BASE}models/campfire.glb`,
+  rock: `${BASE}models/rock_07/rock_07_1k.gltf`,
+  fern: `${BASE}models/fern_02/fern_02_1k.gltf`,
+  hdr: `${BASE}hdr/sunset.hdr`,
+  sandDiff: `${BASE}textures/sand_diff.jpg`,
+  sandNor: `${BASE}textures/sand_nor.jpg`,
+  sandRough: `${BASE}textures/sand_rough.jpg`,
+} as const;
+
+// Preload critical hero assets in parallel
+Object.entries(MODEL_URLS).forEach(([key, url]) => {
+  if (key.endsWith('Diff') || key.endsWith('Nor') || key.endsWith('Rough') || key === 'hdr') return;
+  useGLTF.preload(url);
+});
 
 function detectWebGL(): boolean {
   try {
@@ -41,11 +64,14 @@ interface MoodPalette {
   deepWater: string;
   sunLightColor: string;
   sunLightIntensity: number;
+  fillLightColor: string;
+  fillLightIntensity: number;
   hemiSky: string;
   hemiGround: string;
   hemiIntensity: number;
   rimColor: string;
   rimIntensity: number;
+  envIntensity: number;
   obeliskGlow: string;
   cloudTop: string;
   cloudBottom: string;
@@ -53,120 +79,135 @@ interface MoodPalette {
 
 const MOODS: Record<LightingMood, MoodPalette> = {
   sunset: {
-    skyZenith: '#120d36',
-    skyMid: '#7d2a7c',
-    skyLow: '#ff5277',
-    skyHorizon: '#ffb861',
-    sunColor: '#fff1b5',
-    starOpacity: 0.55,
-    fogColor: '#4c265e',
-    fogNear: 24,
-    fogFar: 92,
-    shallowWater: '#0fd4c8',
-    deepWater: '#10244d',
-    sunLightColor: '#ffae73',
-    sunLightIntensity: 2.35,
-    hemiSky: '#c77dff',
-    hemiGround: '#1a383a',
-    hemiIntensity: 1.0,
-    rimColor: '#00e5ff',
-    rimIntensity: 1.25,
+    skyZenith: '#14113d',
+    skyMid: '#7d2f7a',
+    skyLow: '#ff5d73',
+    skyHorizon: '#ffc06b',
+    sunColor: '#fff2be',
+    starOpacity: 0.42,
+    fogColor: '#5c3163',
+    fogNear: 28,
+    fogFar: 98,
+    shallowWater: '#0ed9cc',
+    deepWater: '#0f2854',
+    sunLightColor: '#ffbe82',
+    sunLightIntensity: 2.8,
+    fillLightColor: '#ffd9b0',
+    fillLightIntensity: 1.05,
+    hemiSky: '#f0b8ff',
+    hemiGround: '#24453d',
+    hemiIntensity: 0.9,
+    rimColor: '#48e5ff',
+    rimIntensity: 0.95,
+    envIntensity: 1.05,
     obeliskGlow: '#00f0ff',
-    cloudTop: '#ff96b1',
-    cloudBottom: '#ffb86c',
+    cloudTop: '#f5a1b6',
+    cloudBottom: '#ffc378',
   },
   dusk: {
     skyZenith: '#050618',
-    skyMid: '#31146b',
-    skyLow: '#b5237a',
+    skyMid: '#2e1466',
+    skyLow: '#b02479',
     skyHorizon: '#ff4f8b',
-    sunColor: '#ff99c8',
-    starOpacity: 1.0,
-    fogColor: '#1d1242',
-    fogNear: 22,
-    fogFar: 86,
+    sunColor: '#ffa5ce',
+    starOpacity: 0.95,
+    fogColor: '#1f1342',
+    fogNear: 25,
+    fogFar: 92,
     shallowWater: '#00b4d8',
-    deepWater: '#070c29',
-    sunLightColor: '#ff6ba9',
-    sunLightIntensity: 1.45,
-    hemiSky: '#6366f1',
-    hemiGround: '#0d1b36',
-    hemiIntensity: 0.85,
+    deepWater: '#080e2b',
+    sunLightColor: '#ff7db6',
+    sunLightIntensity: 1.55,
+    fillLightColor: '#c4b5fd',
+    fillLightIntensity: 0.72,
+    hemiSky: '#818cf8',
+    hemiGround: '#0e1d36',
+    hemiIntensity: 0.65,
     rimColor: '#00f5ff',
-    rimIntensity: 1.85,
+    rimIntensity: 1.55,
+    envIntensity: 0.58,
     obeliskGlow: '#22f7ff',
-    cloudTop: '#4f3585',
-    cloudBottom: '#ff5f9e',
+    cloudTop: '#5b398f',
+    cloudBottom: '#ff6ba6',
   },
   lagoon: {
     skyZenith: '#0369a1',
     skyMid: '#0ea5e9',
-    skyLow: '#67e8f9',
-    skyHorizon: '#fef3c7',
-    sunColor: '#fffbeb',
+    skyLow: '#7dd3fc',
+    skyHorizon: '#fef6df',
+    sunColor: '#fffdf2',
     starOpacity: 0.0,
-    fogColor: '#7dd3fc',
-    fogNear: 30,
-    fogFar: 105,
-    shallowWater: '#14e8d2',
-    deepWater: '#035a8c',
-    sunLightColor: '#fff4d4',
-    sunLightIntensity: 2.65,
+    fogColor: '#98dbf7',
+    fogNear: 34,
+    fogFar: 112,
+    shallowWater: '#14ebd5',
+    deepWater: '#056396',
+    sunLightColor: '#fff6da',
+    sunLightIntensity: 3.1,
+    fillLightColor: '#e0f2fe',
+    fillLightIntensity: 0.95,
     hemiSky: '#bae6fd',
-    hemiGround: '#1f5e48',
-    hemiIntensity: 1.2,
+    hemiGround: '#246b50',
+    hemiIntensity: 1.05,
     rimColor: '#38bdf8',
-    rimIntensity: 0.9,
+    rimIntensity: 0.7,
+    envIntensity: 1.3,
     obeliskGlow: '#00e5ff',
     cloudTop: '#ffffff',
-    cloudBottom: '#fde68a',
+    cloudBottom: '#fdecc4',
   },
 };
 
-const SUN_DIRECTION = new THREE.Vector3(-0.36, 0.16, -0.92).normalize();
+const SUN_DIRECTION = new THREE.Vector3(-0.34, 0.17, -0.92).normalize();
 
-/** Deterministic heightfield for the main island so terrain and props align exactly. */
+/** Deterministic heightfield matching the main island so every real 3D model rests squarely on terrain. */
 function mainIslandHeight(x: number, z: number): number {
   const dx = x - 0.1;
-  const dz = z - 0.2;
-  const r = Math.sqrt(dx * dx * 0.72 + dz * dz * 1.05);
+  const dz = z - 0.15;
+  const r = Math.sqrt(dx * dx * 0.68 + dz * dz * 1.02);
 
-  // Broad island dome
-  const base = Math.max(0, 1 - r / 7.8);
-  let h = Math.pow(base, 1.35) * 3.1 - 0.9;
+  // Broad lush coastal island
+  const base = Math.max(0, 1 - r / 8.5);
+  let h = Math.pow(base, 1.32) * 3.15 - 0.95;
 
-  // Crescent lagoon bay carved out on the front-left (+z, -x)
-  const bayDist = Math.sqrt((x + 0.5) ** 2 + (z - 4.3) ** 2);
-  h -= Math.exp(-(bayDist * bayDist) / 5.2) * 2.15;
+  // Crescent sandy bay carved on front-left (+z)
+  const bayDist = Math.sqrt((x + 0.5) ** 2 + (z - 4.7) ** 2);
+  h -= Math.exp(-(bayDist * bayDist) / 5.4) * 2.0;
 
-  // Obelisk peak on the back-center (-0.2, -1.7)
-  const peakDist = Math.sqrt((x + 0.2) ** 2 + (z + 1.75) ** 2);
-  h += Math.exp(-(peakDist * peakDist) / 7.4) * 2.75;
+  // Central-back Obelisk peak (-0.25, -2.0)
+  const peakDist = Math.sqrt((x + 0.25) ** 2 + (z + 2.0) ** 2);
+  h += Math.exp(-(peakDist * peakDist) / 8.2) * 2.65;
 
-  // Dramatic rocky cliff ridge on the right where the T-Rex stands
-  const cliffDist = Math.sqrt((x - 4.15) ** 2 * 0.9 + (z - 1.15) ** 2 * 1.15);
-  h += Math.exp(-(cliffDist * cliffDist) / 4.2) * 2.35;
+  // Broad rocky cliff ridge on right for the heroic T-Rex silhouette
+  const cliffDist = Math.sqrt((x - 4.35) ** 2 * 0.85 + (z - 1.1) ** 2 * 1.0);
+  h += Math.exp(-(cliffDist * cliffDist) / 4.8) * 2.25;
 
-  // Secondary grassy terrace on the left for Triceratops & palms
-  const leftDist = Math.sqrt((x + 4.3) ** 2 + (z - 0.4) ** 2);
-  h += Math.exp(-(leftDist * leftDist) / 4.8) * 1.25;
+  // Secondary gentle coastal terrace on left for the Triceratops
+  const leftDist = Math.sqrt((x + 4.45) ** 2 * 0.95 + (z - 0.7) ** 2);
+  h += Math.exp(-(leftDist * leftDist) / 5.2) * 1.35;
 
-  // Gentle organic ripples
+  // Subtle organic coastal undulations
   h +=
-    Math.sin(x * 0.75 + 0.4) * Math.cos(z * 0.68 - 0.3) * 0.18 +
-    Math.sin(x * 1.6 - z * 1.2) * 0.06;
+    Math.sin(x * 0.7 + 0.35) * Math.cos(z * 0.65 - 0.25) * 0.16 +
+    Math.sin(x * 1.45 - z * 1.15) * 0.05;
 
-  // Flatten the exact obelisk pedestal platform
-  if (peakDist < 1.35) {
-    const t = Math.max(0, Math.min(1, (1.35 - peakDist) / 0.85));
+  // Level the exact obelisk platform
+  if (peakDist < 1.45) {
+    const t = Math.max(0, Math.min(1, (1.45 - peakDist) / 0.9));
     const smooth = t * t * (3 - 2 * t);
-    h = h * (1 - smooth) + 4.15 * smooth;
+    h = h * (1 - smooth) + 3.95 * smooth;
+  }
+
+  // Gently level the T-Rex overlook ledge so feet sit flat and heroic
+  if (cliffDist < 1.05) {
+    const t = Math.max(0, Math.min(1, (1.05 - cliffDist) / 0.65));
+    const smooth = t * t * (3 - 2 * t);
+    h = h * (1 - smooth) + 2.48 * smooth;
   }
 
   return h;
 }
 
-/** Simple deterministic pseudo-random helper */
 function seededRandom(seed: number): () => number {
   let s = seed % 2147483647;
   if (s <= 0) s += 2147483646;
@@ -176,7 +217,66 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-/** Custom GLSL sunset sky dome with solar halo & twinkling twilight stars */
+/**
+ * Loads a real PBR GLTF/GLB asset, clones it cleanly, normalizes its base to y=0,
+ * scales it to a target height, and enables high-quality shadow casting & HDRI reflections.
+ */
+function useNormalizedModel(
+  url: string,
+  targetHeight: number,
+  options?: { doubleSide?: boolean; roughnessBoost?: number; envIntensity?: number },
+): THREE.Group {
+  const { scene } = useGLTF(url);
+
+  return useMemo(() => {
+    const clone = scene.clone(true);
+    clone.updateMatrixWorld(true);
+
+    const box = new THREE.Box3().setFromObject(clone);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+
+    const maxH = Math.max(0.001, size.y);
+    const s = targetHeight / maxH;
+
+    clone.scale.setScalar(s);
+    clone.position.set(-center.x * s, -box.min.y * s, -center.z * s);
+
+    clone.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach((mat) => {
+          if (mat instanceof THREE.MeshStandardMaterial) {
+            if (options?.doubleSide) {
+              mat.side = THREE.DoubleSide;
+              if (mat.alphaTest === 0 && mat.map) {
+                mat.alphaTest = 0.08;
+              }
+            }
+            if (options?.envIntensity !== undefined) {
+              mat.envMapIntensity = options.envIntensity;
+            } else {
+              mat.envMapIntensity = 1.05;
+            }
+            if (options?.roughnessBoost !== undefined) {
+              mat.roughness = THREE.MathUtils.clamp(mat.roughness * options.roughnessBoost, 0.15, 1);
+            }
+            mat.needsUpdate = true;
+          }
+        });
+      }
+    });
+
+    const pivot = new THREE.Group();
+    pivot.add(clone);
+    return pivot;
+  }, [scene, targetHeight, options?.doubleSide, options?.roughnessBoost, options?.envIntensity]);
+}
+
 function SunsetSky({ mood }: { mood: LightingMood }) {
   const matRef = useRef<THREE.ShaderMaterial>(null);
 
@@ -214,7 +314,7 @@ function SunsetSky({ mood }: { mood: LightingMood }) {
 
   return (
     <mesh scale={[-1, 1, 1]}>
-      <sphereGeometry args={[95, 48, 32]} />
+      <sphereGeometry args={[98, 48, 32]} />
       <shaderMaterial
         ref={matRef}
         side={THREE.BackSide}
@@ -244,34 +344,72 @@ function SunsetSky({ mood }: { mood: LightingMood }) {
             return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
           }
 
+          float hash2(vec2 p) {
+            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+          }
+
+          float noise2(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            float a = hash2(i);
+            float b = hash2(i + vec2(1.0, 0.0));
+            float c = hash2(i + vec2(0.0, 1.0));
+            float d = hash2(i + vec2(1.0, 1.0));
+            return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+          }
+
+          float fbm(vec2 p) {
+            float v = 0.0;
+            float a = 0.5;
+            for (int i = 0; i < 4; i++) {
+              v += a * noise2(p);
+              p = p * 2.04 + vec2(1.7, -1.2);
+              a *= 0.5;
+            }
+            return v;
+          }
+
           void main() {
             vec3 dir = normalize(vWorldDir);
             float h = clamp(dir.y, 0.0, 1.0);
 
             vec3 col = mix(uHorizon, uLow, smoothstep(0.0, 0.16, h));
-            col = mix(col, uMid, smoothstep(0.12, 0.42, h));
+            col = mix(col, uMid, smoothstep(0.12, 0.44, h));
             col = mix(col, uZenith, smoothstep(0.36, 0.92, h));
 
-            // Below horizon mirrors deep twilight water tone
             if (dir.y < 0.0) {
-              col = mix(uHorizon * 0.65, uZenith * 0.4, smoothstep(0.0, -0.35, dir.y));
+              col = mix(uHorizon * 0.65, uZenith * 0.35, smoothstep(0.0, -0.35, dir.y));
             }
 
-            // Sun disk + atmospheric halo
-            float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-            float halo = pow(sunDot, 10.0) * 0.45 + pow(sunDot, 48.0) * 0.55;
-            float disk = smoothstep(0.9942, 0.9968, sunDot);
-            col += uSunColor * halo * smoothstep(-0.08, 0.08, dir.y);
-            col = mix(col, mix(uSunColor, vec3(1.0), 0.35), disk * smoothstep(-0.02, 0.03, dir.y));
+            // Atmospheric volumetric sunset clouds painted directly onto the sky dome
+            if (dir.y > 0.02) {
+              vec2 uv = dir.xz / (dir.y + 0.18) * 1.45;
+              uv.x += uTime * 0.008;
+              float c = fbm(uv + vec2(2.3, -1.1));
+              float cMask = smoothstep(0.46, 0.78, c) * smoothstep(0.02, 0.15, dir.y) * (1.0 - smoothstep(0.55, 0.92, h));
+              float sunSide = pow(max(dot(dir, normalize(uSunDir)), 0.0), 3.0);
+              vec3 cloudLit = mix(uMid * 0.85, uSunColor * 1.05, 0.45 + sunSide * 0.5);
+              vec3 cloudShade = mix(uZenith * 1.15, uLow * 0.62, 0.45);
+              float edge = fbm(uv + vec2(0.15, 0.1));
+              vec3 cloudCol = mix(cloudShade, cloudLit, smoothstep(0.35, 0.78, edge + sunSide * 0.4));
+              col = mix(col, cloudCol, cMask * 0.68);
+            }
 
-            // Subtle twinkling stars in upper sky
-            if (h > 0.18 && uStarOpacity > 0.01) {
-              vec3 cell = floor(dir * 135.0);
+            // Sun disk + warm atmospheric scattering halo
+            float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+            float halo = pow(sunDot, 9.0) * 0.42 + pow(sunDot, 52.0) * 0.55;
+            float disk = smoothstep(0.9946, 0.9968, sunDot);
+            col += uSunColor * halo * smoothstep(-0.06, 0.08, dir.y);
+            col = mix(col, mix(uSunColor, vec3(1.0), 0.42), disk * smoothstep(-0.02, 0.03, dir.y));
+
+            // Twinkling stars near zenith
+            if (h > 0.2 && uStarOpacity > 0.01) {
+              vec3 cell = floor(dir * 165.0);
               float rnd = hash(cell);
-              if (rnd > 0.9965) {
-                float twinkle = 0.6 + 0.4 * sin(uTime * 2.4 + rnd * 120.0);
-                float mask = smoothstep(0.18, 0.58, h) * uStarOpacity;
-                col += vec3(0.92, 0.95, 1.0) * twinkle * mask * 0.95;
+              if (rnd > 0.9972) {
+                float twinkle = 0.65 + 0.35 * sin(uTime * 2.2 + rnd * 120.0);
+                col += vec3(0.95, 0.97, 1.0) * twinkle * smoothstep(0.2, 0.58, h) * uStarOpacity * 0.9;
               }
             }
 
@@ -283,7 +421,7 @@ function SunsetSky({ mood }: { mood: LightingMood }) {
   );
 }
 
-/** Animated lagoon ocean with shoreline foam and sunset reflection sparkles */
+/** Realistic multi-octave rippled turquoise lagoon with Schlick Fresnel & organic coastal surf */
 function LagoonOcean({ mood }: { mood: LightingMood }) {
   const matRef = useRef<THREE.ShaderMaterial>(null);
 
@@ -313,7 +451,7 @@ function LagoonOcean({ mood }: { mood: LightingMood }) {
 
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
-      <circleGeometry args={[92, 128]} />
+      <circleGeometry args={[98, 128]} />
       <shaderMaterial
         ref={matRef}
         transparent
@@ -321,15 +459,14 @@ function LagoonOcean({ mood }: { mood: LightingMood }) {
         vertexShader={`
           uniform float uTime;
           varying vec3 vWorldPos;
-          varying float vWave;
           void main() {
             vec3 pos = position;
-            float w = sin(pos.x * 0.42 + uTime * 0.9) * cos(pos.y * 0.36 + uTime * 0.7) * 0.08
-                    + sin(pos.x * 0.95 - pos.y * 0.75 + uTime * 1.35) * 0.035;
+            float w = sin(pos.x * 0.45 + uTime * 0.85) * cos(pos.y * 0.38 + uTime * 0.65) * 0.075
+                    + sin(pos.x * 1.15 - pos.y * 0.85 + uTime * 1.4) * 0.032
+                    + cos(pos.x * 2.1 + pos.y * 1.7 - uTime * 1.8) * 0.014;
             pos.z += w;
             vec4 world = modelMatrix * vec4(pos, 1.0);
             vWorldPos = world.xyz;
-            vWave = w;
             gl_Position = projectionMatrix * viewMatrix * world;
           }
         `}
@@ -341,52 +478,66 @@ function LagoonOcean({ mood }: { mood: LightingMood }) {
           uniform vec3 uHorizon;
           uniform vec3 uSunDir;
           varying vec3 vWorldPos;
-          varying float vWave;
+
+          float hash2(vec2 p) {
+            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+          }
+
+          float noise2(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
+              mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x),
+              f.y
+            );
+          }
 
           void main() {
             vec2 p = vWorldPos.xz;
-            float r = length(p * vec2(0.86, 1.02));
+            float r = length(p * vec2(0.83, 1.0));
 
-            // Shallow turquoise halo around main island
-            float lagoonMask = 1.0 - smoothstep(4.8, 17.5, r);
-            vec3 base = mix(uDeep, uShallow, lagoonMask * 0.85);
+            // Multi-layered procedural wave normal for crisp ocean sparkle
+            vec2 uv1 = p * 0.85 + vec2(uTime * 0.14, -uTime * 0.08);
+            vec2 uv2 = p * 2.15 + vec2(-uTime * 0.22, uTime * 0.19);
+            float n1 = noise2(uv1) - 0.5;
+            float n2 = noise2(uv2) - 0.5;
+            float nx = (noise2(uv1 + vec2(0.06, 0.0)) - n1) * 2.1 + (noise2(uv2 + vec2(0.06, 0.0)) - n2) * 1.1;
+            float nz = (noise2(uv1 + vec2(0.0, 0.06)) - n1) * 2.1 + (noise2(uv2 + vec2(0.0, 0.06)) - n2) * 1.1;
+            vec3 n = normalize(vec3(nx, 1.0, nz));
 
-            // Animated wave shimmer normals
+            // Shallow reef turquoise blending smoothly into deep ocean
+            float lagoon = 1.0 - smoothstep(5.4, 19.5, r);
+            vec3 base = mix(uDeep, uShallow, lagoon * 0.88);
+
+            // Schlick Fresnel sky & sunset mirror
             vec3 viewDir = normalize(cameraPosition - vWorldPos);
-            vec3 n = normalize(vec3(
-              cos(p.x * 0.9 + uTime * 1.1) * 0.09 + sin(p.y * 1.7 - uTime * 1.5) * 0.05,
-              1.0,
-              sin(p.y * 0.85 + uTime * 0.95) * 0.09 + cos(p.x * 1.5 + uTime * 1.3) * 0.05
-            ));
+            float NoV = max(dot(viewDir, n), 0.0);
+            float fresnel = 0.04 + 0.96 * pow(1.0 - NoV, 4.0);
+            vec3 refl = mix(uHorizon * 0.9, uSunColor, 0.32);
+            base = mix(base, refl, fresnel * 0.55);
 
-            // Fresnel sky reflection
-            float fresnel = pow(1.0 - max(dot(viewDir, n), 0.0), 3.0);
-            base = mix(base, mix(uHorizon, uSunColor, 0.35), fresnel * 0.42);
-
-            // Sun specular path
+            // Sharp glittering sun path across wave crests
             vec3 halfVec = normalize(normalize(uSunDir) + viewDir);
-            float spec = pow(max(dot(n, halfVec), 0.0), 96.0);
-            float broadSpec = pow(max(dot(n, halfVec), 0.0), 16.0) * 0.22;
-            base += uSunColor * (spec * 1.35 + broadSpec);
+            float specTight = pow(max(dot(n, halfVec), 0.0), 180.0);
+            float specBroad = pow(max(dot(n, halfVec), 0.0), 22.0) * 0.26;
+            base += uSunColor * (specTight * 1.9 + specBroad);
 
-            // Delicate organic shoreline foam (warped with layered wave noise so it hugs the shore naturally)
-            float angle = atan(p.y, p.x);
-            float warp = sin(angle * 3.0 + uTime * 0.4) * 0.55
-                       + sin(angle * 7.0 - 1.2) * 0.28
-                       + cos(angle * 5.0 + 0.8) * 0.22;
-            float rWarped = r + warp;
-            float foamWave = sin(rWarped * 2.5 - uTime * 1.65 + sin(p.x * 1.2 + p.y * 0.8) * 0.85);
-            float mainFoam = smoothstep(8.2, 6.4, rWarped) * smoothstep(4.8, 6.2, rWarped) * smoothstep(0.62, 0.94, foamWave);
-            float shorelineEdge = smoothstep(7.35, 6.15, rWarped) * smoothstep(4.95, 6.05, rWarped) * (0.28 + 0.14 * sin(angle * 9.0 + uTime * 1.3));
+            // Organic lacy shore foam broken up with fbm noise
+            float foamNoise = noise2(p * 1.9 + vec2(uTime * 0.22, -uTime * 0.15));
+            float foamDetail = noise2(p * 4.8 - vec2(uTime * 0.12, uTime * 0.26));
+            float rWarped = r + (foamNoise - 0.5) * 1.2;
+            float band = smoothstep(7.9, 6.2, rWarped) * smoothstep(5.1, 6.3, rWarped);
+            float lace = smoothstep(0.42, 0.78, sin(rWarped * 3.1 - uTime * 1.55) * 0.5 + 0.5 + (foamDetail - 0.5) * 0.65);
+            float foam = band * lace * 0.68;
+            base = mix(base, vec3(0.92, 0.98, 1.0), foam);
 
-            float foam = clamp(mainFoam * 0.58 + shorelineEdge * 0.65, 0.0, 0.78);
-            base = mix(base, vec3(0.86, 0.98, 1.0), foam);
+            // Soft horizon atmospheric fade
+            float distFade = smoothstep(28.0, 92.0, length(p));
+            base = mix(base, mix(uDeep, uHorizon, 0.36), distFade * 0.75);
 
-            // Slight horizon blend so ocean fades seamlessly into sky fog
-            float distFade = smoothstep(26.0, 88.0, length(p));
-            base = mix(base, mix(uDeep, uHorizon, 0.32), distFade * 0.72);
-
-            gl_FragColor = vec4(base, 0.94);
+            gl_FragColor = vec4(base, 0.95);
           }
         `}
       />
@@ -394,28 +545,42 @@ function LagoonOcean({ mood }: { mood: LightingMood }) {
   );
 }
 
-/** Main sculpted tropical island terrain with smooth vertex-color biomes */
+/** Main island terrain wrapped in real Poly Haven PBR sand diffuse/normal/roughness maps + biome tinting */
 function MainIsland() {
+  const [sandDiff, sandNor, sandRough] = useTexture([
+    MODEL_URLS.sandDiff,
+    MODEL_URLS.sandNor,
+    MODEL_URLS.sandRough,
+  ]);
+
+  useMemo(() => {
+    [sandDiff, sandNor, sandRough].forEach((tex) => {
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(9, 9);
+      tex.anisotropy = 4;
+    });
+    sandDiff.colorSpace = THREE.SRGBColorSpace;
+  }, [sandDiff, sandNor, sandRough]);
+
   const geometry = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(18.5, 18.5, 96, 96);
+    const geo = new THREE.PlaneGeometry(20, 20, 112, 112);
     geo.rotateX(-Math.PI / 2);
 
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
 
-    const wetSand = new THREE.Color('#b69265');
-    const beachSand = new THREE.Color('#f7dfb4');
-    const coastalGrass = new THREE.Color('#4db369');
-    const deepJungle = new THREE.Color('#23734f');
-    const rockDark = new THREE.Color('#393f59');
-    const rockWarm = new THREE.Color('#7a585c');
+    const wetSand = new THREE.Color('#ad8d68');
+    const beachSand = new THREE.Color('#f5e4c3');
+    const coastalGrass = new THREE.Color('#4f8f4b');
+    const deepJungle = new THREE.Color('#275b37');
+    const basalt = new THREE.Color('#4a4954');
+    const warmCliff = new THREE.Color('#755c54');
     const tmp = new THREE.Color();
 
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
-      const h = mainIslandHeight(x, z);
-      pos.setY(i, h);
+      pos.setY(i, mainIslandHeight(x, z));
     }
 
     geo.computeVertexNormals();
@@ -427,34 +592,29 @@ function MainIsland() {
       const y = pos.getY(i);
       const ny = norm.getY(i);
 
-      if (y < 0.12) {
+      if (y < 0.14) {
         tmp.copy(wetSand);
-      } else if (y < 0.68) {
-        const t = (y - 0.12) / 0.56;
-        tmp.copy(wetSand).lerp(beachSand, t);
-      } else if (y < 1.35) {
-        const t = (y - 0.68) / 0.67;
+      } else if (y < 0.72) {
+        tmp.copy(wetSand).lerp(beachSand, (y - 0.14) / 0.58);
+      } else if (y < 1.38) {
+        const t = (y - 0.72) / 0.66;
         tmp.copy(beachSand).lerp(coastalGrass, t * t);
-      } else if (y < 3.0) {
-        const t = (y - 1.35) / 1.65;
-        tmp.copy(coastalGrass).lerp(deepJungle, t * 0.85);
+      } else if (y < 2.95) {
+        tmp.copy(coastalGrass).lerp(deepJungle, ((y - 1.38) / 1.57) * 0.85);
       } else {
-        const t = Math.min(1, (y - 3.0) / 1.3);
-        tmp.copy(deepJungle).lerp(rockDark, t * 0.82);
+        tmp.copy(deepJungle).lerp(basalt, Math.min(1, (y - 2.95) / 1.15) * 0.85);
       }
 
-      // Steep cliff faces show dramatic volcanic rock strata
       const slope = 1 - ny;
-      if (slope > 0.2 && y > 0.5) {
-        const rockMix = Math.min(1, (slope - 0.2) / 0.32);
-        const ridgeTone = x > 1.8 ? rockWarm : rockDark;
-        tmp.lerp(ridgeTone, rockMix * 0.92);
+      if (slope > 0.19 && y > 0.45) {
+        const rockMix = Math.min(1, (slope - 0.19) / 0.3);
+        tmp.lerp(x > 1.8 ? warmCliff : basalt, rockMix * 0.9);
       }
 
-      // Extra warm rocky tint on the T-Rex ridge crest
-      const cliffDist = Math.sqrt((x - 4.15) ** 2 + (z - 1.15) ** 2);
-      if (cliffDist < 1.65 && y > 1.8) {
-        tmp.lerp(rockWarm, Math.min(0.6, (1.65 - cliffDist) * 0.45));
+      // Natural rocky outcrop toning beneath the T-Rex
+      const cliffDist = Math.sqrt((x - 4.35) ** 2 + (z - 1.1) ** 2);
+      if (cliffDist < 1.9 && y > 1.7) {
+        tmp.lerp(warmCliff, Math.min(0.65, (1.9 - cliffDist) * 0.4));
       }
 
       colors[i * 3] = tmp.r;
@@ -468,19 +628,49 @@ function MainIsland() {
 
   return (
     <mesh geometry={geometry} receiveShadow castShadow>
-      <meshStandardMaterial vertexColors roughness={0.86} metalness={0.04} />
+      <meshStandardMaterial
+        vertexColors
+        map={sandDiff}
+        normalMap={sandNor}
+        normalScale={new THREE.Vector2(1.15, 1.15)}
+        roughnessMap={sandRough}
+        roughness={0.92}
+        metalness={0.04}
+        envMapIntensity={0.85}
+      />
     </mesh>
   );
 }
 
-/** Distant archipelago silhouettes for real "Many Islands" scale */
+/** Distant smoothly sculpted atmospheric archipelago ridges for realistic horizon scale */
 function DistantIslets() {
+  const geo = useMemo(() => {
+    const g = new THREE.PlaneGeometry(24, 16, 40, 28);
+    g.rotateX(-Math.PI / 2);
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      const nx = x / 11.5;
+      const nz = z / 7.2;
+      const r = Math.sqrt(nx * nx + nz * nz);
+      const dome = Math.max(0, 1 - r);
+      const ridge =
+        Math.sin(x * 0.48 + 0.5) * 0.35 +
+        Math.cos(z * 0.62 - 0.3) * 0.25 +
+        Math.sin(x * 1.1 - z * 0.9) * 0.14;
+      const h = Math.pow(dome, 1.55) * (3.9 + ridge) - 0.35;
+      pos.setY(i, h);
+    }
+    g.computeVertexNormals();
+    return g;
+  }, []);
+
   const islets = useMemo(
     () => [
-      { pos: [-22, -0.5, -18] as [number, number, number], scale: [9.5, 4.2, 6.2] as [number, number, number], rot: 0.45 },
-      { pos: [21, -0.6, -24] as [number, number, number], scale: [12, 5.4, 7.5] as [number, number, number], rot: -0.35 },
-      { pos: [-30, -0.4, -4] as [number, number, number], scale: [6.2, 2.5, 4.8] as [number, number, number], rot: 1.1 },
-      { pos: [28, -0.5, -6] as [number, number, number], scale: [7.0, 2.9, 5.5] as [number, number, number], rot: -0.8 },
+      { pos: [-26, -0.05, -26] as [number, number, number], scale: [1.15, 1.05, 1.0] as [number, number, number], rot: 0.42 },
+      { pos: [27, -0.05, -31] as [number, number, number], scale: [1.35, 1.22, 1.08] as [number, number, number], rot: -0.32 },
+      { pos: [-35, -0.05, -8] as [number, number, number], scale: [0.82, 0.72, 0.8] as [number, number, number], rot: 1.05 },
     ],
     [],
   );
@@ -488,22 +678,15 @@ function DistantIslets() {
   return (
     <group>
       {islets.map((isl, idx) => (
-        <group key={idx} position={isl.pos} rotation={[0, isl.rot, 0]}>
-          <mesh scale={isl.scale}>
-            <coneGeometry args={[1, 1.4, 9, 2]} />
-            <meshStandardMaterial color="#1f2847" roughness={0.95} metalness={0.02} />
-          </mesh>
-          <mesh position={[0.45 * isl.scale[0] * 0.4, -0.1, 0.1]} scale={[isl.scale[0] * 0.65, isl.scale[1] * 0.65, isl.scale[2] * 0.7]}>
-            <coneGeometry args={[1, 1.35, 8]} />
-            <meshStandardMaterial color="#243054" roughness={0.95} />
-          </mesh>
-        </group>
+        <mesh key={idx} geometry={geo} position={isl.pos} rotation={[0, isl.rot, 0]} scale={isl.scale}>
+          <meshStandardMaterial color="#34304d" roughness={0.96} metalness={0.02} envMapIntensity={0.35} />
+        </mesh>
       ))}
     </group>
   );
 }
 
-/** Iconic glowing ARK-style Obelisk rising from the island peak */
+/** Brushed obsidian & plasma-core ARK Obelisk reflecting the real sunset HDRI */
 function Obelisk({ mood }: { mood: LightingMood }) {
   const crystalRef = useRef<THREE.Group>(null);
   const ring1Ref = useRef<THREE.Mesh>(null);
@@ -512,7 +695,7 @@ function Obelisk({ mood }: { mood: LightingMood }) {
   const coreMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const lightRef = useRef<THREE.PointLight>(null);
 
-  const obPos = useMemo<[number, number, number]>(() => [-0.2, 4.02, -1.75], []);
+  const obPos = useMemo<[number, number, number]>(() => [-0.25, 3.85, -2.0], []);
 
   const beamUniforms = useMemo(
     () => ({
@@ -526,15 +709,15 @@ function Obelisk({ mood }: { mood: LightingMood }) {
     const t = state.clock.elapsedTime;
     const glowColor = new THREE.Color(MOODS[mood].obeliskGlow);
     if (crystalRef.current) {
-      crystalRef.current.rotation.y = t * 0.6;
-      crystalRef.current.position.y = 4.65 + Math.sin(t * 1.4) * 0.16;
+      crystalRef.current.rotation.y = t * 0.55;
+      crystalRef.current.position.y = 4.65 + Math.sin(t * 1.4) * 0.14;
     }
     if (ring1Ref.current) {
-      ring1Ref.current.rotation.z = t * 0.45;
+      ring1Ref.current.rotation.z = t * 0.42;
       ring1Ref.current.rotation.x = Math.PI / 2.6 + Math.sin(t * 0.5) * 0.08;
     }
     if (ring2Ref.current) {
-      ring2Ref.current.rotation.y = -t * 0.6;
+      ring2Ref.current.rotation.y = -t * 0.58;
       ring2Ref.current.rotation.z = Math.PI / 3.2;
     }
     if (beamMatRef.current) {
@@ -552,85 +735,76 @@ function Obelisk({ mood }: { mood: LightingMood }) {
   });
 
   return (
-    <group position={obPos} scale={0.76}>
-      {/* Stepped octagonal obsidian platform */}
-      <mesh position={[0, 0.15, 0]} receiveShadow castShadow>
-        <cylinderGeometry args={[1.45, 1.85, 0.42, 8]} />
-        <meshStandardMaterial color="#182235" roughness={0.5} metalness={0.55} />
+    <group position={obPos} scale={0.78}>
+      <mesh position={[0, 0.16, 0]} receiveShadow castShadow>
+        <cylinderGeometry args={[1.45, 1.9, 0.44, 8]} />
+        <meshStandardMaterial color="#1f2a3e" roughness={0.28} metalness={0.86} envMapIntensity={1.6} />
       </mesh>
-      <mesh position={[0, 0.42, 0]} receiveShadow castShadow>
+      <mesh position={[0, 0.44, 0]} receiveShadow castShadow>
         <cylinderGeometry args={[1.05, 1.32, 0.24, 8]} />
-        <meshStandardMaterial color="#202e47" roughness={0.38} metalness={0.68} />
+        <meshStandardMaterial color="#2a3954" roughness={0.22} metalness={0.92} envMapIntensity={1.8} />
       </mesh>
-      {/* Glowing rune ring */}
-      <mesh position={[0, 0.55, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.92, 1.05, 32]} />
-        <meshBasicMaterial color="#00f0ff" transparent opacity={0.85} side={THREE.DoubleSide} />
+      <mesh position={[0, 0.57, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.92, 1.06, 36]} />
+        <meshBasicMaterial color="#00f0ff" transparent opacity={0.88} side={THREE.DoubleSide} />
       </mesh>
 
-      {/* Four sleek outer buttress pylons */}
       {[0, 1, 2, 3].map((i) => {
         const angle = (i * Math.PI) / 2 + Math.PI / 4;
         return (
           <group key={i} rotation={[0, angle, 0]}>
             <mesh position={[0.72, 2.35, 0]} rotation={[0, 0, 0.14]} castShadow>
-              <boxGeometry args={[0.26, 3.85, 0.44]} />
-              <meshStandardMaterial color="#1c2a42" roughness={0.32} metalness={0.78} />
+              <boxGeometry args={[0.26, 3.85, 0.46]} />
+              <meshStandardMaterial color="#263652" roughness={0.2} metalness={0.92} envMapIntensity={1.9} />
             </mesh>
-            {/* Cyan trim edge */}
             <mesh position={[0.56, 2.4, 0]} rotation={[0, 0, 0.14]}>
-              <boxGeometry args={[0.04, 3.3, 0.1]} />
-              <meshStandardMaterial color="#00e5ff" emissive="#00e5ff" emissiveIntensity={1.6} />
+              <boxGeometry args={[0.045, 3.3, 0.1]} />
+              <meshStandardMaterial color="#67e8f9" emissive="#00e5ff" emissiveIntensity={2.0} />
             </mesh>
-            {/* Tall upper wing */}
             <mesh position={[0.4, 5.4, 0]} rotation={[0, 0, 0.085]} castShadow>
-              <boxGeometry args={[0.18, 3.6, 0.28]} />
-              <meshStandardMaterial color="#22324f" roughness={0.28} metalness={0.82} />
+              <boxGeometry args={[0.18, 3.6, 0.3]} />
+              <meshStandardMaterial color="#2c3e5e" roughness={0.18} metalness={0.94} envMapIntensity={2.0} />
             </mesh>
           </group>
         );
       })}
 
-      {/* Central floating diamond prism crystal */}
       <group ref={crystalRef} position={[0, 4.65, 0]}>
-        <mesh scale={[0.56, 1.45, 0.56]}>
+        <mesh scale={[0.58, 1.48, 0.58]}>
           <octahedronGeometry args={[0.68, 0]} />
           <meshStandardMaterial
             ref={coreMatRef}
-            color="#d9ffff"
+            color="#e0ffff"
             emissive="#00f0ff"
             emissiveIntensity={2.8}
-            roughness={0.08}
+            roughness={0.05}
             metalness={0.2}
           />
         </mesh>
-        <mesh scale={[0.78, 1.72, 0.78]}>
+        <mesh scale={[0.8, 1.74, 0.8]}>
           <octahedronGeometry args={[0.68, 0]} />
-          <meshBasicMaterial color="#67e8f9" wireframe transparent opacity={0.45} />
+          <meshBasicMaterial color="#67e8f9" wireframe transparent opacity={0.42} />
         </mesh>
       </group>
 
-      {/* Upper spire crown */}
       <mesh position={[0, 7.6, 0]}>
         <coneGeometry args={[0.38, 2.2, 4]} />
-        <meshStandardMaterial color="#1d2c46" roughness={0.26} metalness={0.85} />
+        <meshStandardMaterial color="#24334f" roughness={0.18} metalness={0.94} envMapIntensity={2.0} />
       </mesh>
       <mesh position={[0, 8.95, 0]}>
         <octahedronGeometry args={[0.2, 0]} />
         <meshStandardMaterial color="#e0faff" emissive="#00f0ff" emissiveIntensity={3.2} />
       </mesh>
 
-      {/* Orbiting holographic energy rings */}
       <mesh ref={ring1Ref} position={[0, 4.65, 0]}>
         <torusGeometry args={[1.38, 0.025, 8, 64]} />
         <meshBasicMaterial color="#67e8f9" transparent opacity={0.7} />
       </mesh>
       <mesh ref={ring2Ref} position={[0, 4.65, 0]}>
         <torusGeometry args={[1.68, 0.018, 8, 64]} />
-        <meshBasicMaterial color="#ff7a59" transparent opacity={0.48} />
+        <meshBasicMaterial color="#ff9e6b" transparent opacity={0.48} />
       </mesh>
 
-      {/* Vertical sky-beam */}
       <mesh position={[0, 12.2, 0]}>
         <cylinderGeometry args={[0.16, 0.42, 22, 16, 1, true]} />
         <shaderMaterial
@@ -654,628 +828,396 @@ function Obelisk({ mood }: { mood: LightingMood }) {
             void main() {
               float pulse = 0.78 + 0.22 * sin(vUv.y * 18.0 - uTime * 3.2);
               float fade = smoothstep(0.0, 0.14, vUv.y) * (1.0 - smoothstep(0.32, 1.0, vUv.y));
-              gl_FragColor = vec4(uColor, fade * pulse * 0.42);
+              gl_FragColor = vec4(uColor, fade * pulse * 0.44);
             }
           `}
         />
       </mesh>
 
-      <pointLight ref={lightRef} position={[0, 4.6, 0.4]} color="#00f0ff" intensity={7} distance={15} decay={2} />
+      <pointLight ref={lightRef} position={[0, 4.6, 0.4]} color="#00f0ff" intensity={7} distance={16} decay={2} />
     </group>
   );
 }
 
-/** Shared curved feather-like palm frond geometry */
-function usePalmFrondGeometry(): THREE.BufferGeometry {
-  return useMemo(() => {
-    const segs = 12;
-    const length = 2.15;
-    const positions: number[] = [];
-    const indices: number[] = [];
+/** Real CC0 PBR Palm Tree Grove (curved + coconut varieties) with gentle tropical breeze sway */
+function RealPalmGrove() {
+  const { scene: curvedScene } = useGLTF(MODEL_URLS.palmCurved);
+  const { scene: coconutScene } = useGLTF(MODEL_URLS.palmCoconut);
 
-    for (let i = 0; i <= segs; i++) {
-      const t = i / segs;
-      const z = t * length;
-      const y = Math.sin(t * Math.PI * 0.85) * 0.36 - t * t * 0.78;
-      // Tapered curved frond silhouette
-      const halfW = Math.sin(Math.pow(t, 0.72) * Math.PI) * 0.34;
-      const droop = halfW * 0.32;
-
-      positions.push(-halfW, y - droop, z);
-      positions.push(0, y + 0.04, z);
-      positions.push(halfW, y - droop, z);
-    }
-
-    for (let i = 0; i < segs; i++) {
-      const row = i * 3;
-      const next = (i + 1) * 3;
-      indices.push(row, next, row + 1);
-      indices.push(row + 1, next, next + 1);
-      indices.push(row + 1, next + 1, row + 2);
-      indices.push(row + 2, next + 1, next + 2);
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-    return geo;
+  const placements = useMemo(() => {
+    const spots: Array<{
+      x: number;
+      z: number;
+      h: number;
+      rot: number;
+      kind: 'curved' | 'coconut';
+      phase: number;
+    }> = [
+      // Left coastal cluster — framed to reveal Triceratops horns clearly
+      { x: -3.25, z: 1.95, h: 4.15, rot: 0.45, kind: 'curved', phase: 0.0 },
+      { x: -4.45, z: -1.25, h: 4.85, rot: 1.9, kind: 'coconut', phase: 1.2 },
+      { x: -2.4, z: -2.75, h: 4.0, rot: 2.8, kind: 'curved', phase: 2.3 },
+      { x: -5.65, z: 1.35, h: 3.7, rot: 0.15, kind: 'curved', phase: 3.1 },
+      // Right ridge framing behind (leaving T-Rex crystal clear!)
+      { x: 2.2, z: -2.4, h: 4.6, rot: -1.4, kind: 'coconut', phase: 1.9 },
+      { x: 5.95, z: 0.45, h: 4.2, rot: -2.5, kind: 'curved', phase: 4.0 },
+      { x: 2.45, z: 3.45, h: 3.35, rot: -0.7, kind: 'curved', phase: 0.7 },
+      // Subtle low cove palm
+      { x: -1.15, z: 2.95, h: 2.7, rot: 1.1, kind: 'coconut', phase: 4.9 },
+    ];
+    return spots.map((s) => ({
+      ...s,
+      pos: [s.x, mainIslandHeight(s.x, s.z) - 0.14, s.z] as [number, number, number],
+    }));
   }, []);
+
+  const trees = useMemo(() => {
+    return placements.map((p) => {
+      const src = p.kind === 'curved' ? curvedScene : coconutScene;
+      const clone = src.clone(true);
+      clone.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(clone);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const scale = p.h / Math.max(0.001, size.y);
+      clone.scale.setScalar(scale);
+      clone.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+      clone.traverse((child) => {
+        if (child instanceof THREE.Mesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+          if (child.material instanceof THREE.MeshStandardMaterial) {
+            child.material.side = THREE.DoubleSide;
+            child.material.envMapIntensity = 0.95;
+          }
+        }
+      });
+      return { ...p, obj: clone };
+    });
+  }, [curvedScene, coconutScene, placements]);
+
+  return (
+    <group>
+      {trees.map((tree, idx) => (
+        <SwayingInstance key={idx} obj={tree.obj} position={tree.pos} rotationY={tree.rot} phase={tree.phase} />
+      ))}
+    </group>
+  );
 }
 
-/** Stylized swaying tropical palm tree */
-function PalmTree({
+function SwayingInstance({
+  obj,
   position,
-  scale = 1,
-  rotationY = 0,
-  lean = 0.45,
-  phase = 0,
-  frondGeo,
+  rotationY,
+  phase,
 }: {
+  obj: THREE.Object3D;
   position: [number, number, number];
-  scale?: number;
-  rotationY?: number;
-  lean?: number;
-  phase?: number;
-  frondGeo: THREE.BufferGeometry;
+  rotationY: number;
+  phase: number;
 }) {
-  const crownRef = useRef<THREE.Group>(null);
-
-  const { trunkGeo, topPos } = useMemo(() => {
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(lean * 0.35, 1.05, 0.05),
-      new THREE.Vector3(lean * 0.85, 2.25, -0.04),
-      new THREE.Vector3(lean * 1.15, 3.25, 0.02),
-    ]);
-    const geo = new THREE.TubeGeometry(curve, 14, 0.13, 7, false);
-
-    // Taper tube smoothly from thick base to narrow crown
-    const p = geo.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) {
-      const py = p.getY(i);
-      const t = Math.max(0, Math.min(1, py / 3.25));
-      const c = curve.getPoint(t);
-      const taper = 1.38 - t * 0.65;
-      p.setX(i, c.x + (p.getX(i) - c.x) * taper);
-      p.setZ(i, c.z + (p.getZ(i) - c.z) * taper);
-    }
-    geo.computeVertexNormals();
-    return { trunkGeo: geo, topPos: curve.getPoint(1) };
-  }, [lean]);
-
+  const ref = useRef<THREE.Group>(null);
   useFrame((state) => {
-    if (!crownRef.current) return;
+    if (!ref.current) return;
     const t = state.clock.elapsedTime + phase;
-    crownRef.current.rotation.z = Math.sin(t * 1.15) * 0.055;
-    crownRef.current.rotation.x = Math.cos(t * 0.9) * 0.04;
+    ref.current.rotation.z = Math.sin(t * 0.95) * 0.025;
+    ref.current.rotation.x = Math.cos(t * 0.72) * 0.018;
   });
-
-  const frondCount = 9;
-
   return (
-    <group position={position} rotation={[0, rotationY, 0]} scale={scale}>
-      <mesh geometry={trunkGeo} castShadow receiveShadow>
-        <meshStandardMaterial color="#8f603e" roughness={0.88} />
-      </mesh>
-      <group ref={crownRef} position={[topPos.x, topPos.y, topPos.z]}>
-        {/* Coconuts */}
-        {[0, 1, 2].map((i) => {
-          const a = (i * Math.PI * 2) / 3;
-          return (
-            <mesh key={i} position={[Math.cos(a) * 0.14, -0.14, Math.sin(a) * 0.14]} castShadow>
-              <sphereGeometry args={[0.1, 8, 8]} />
-              <meshStandardMaterial color="#5c3a23" roughness={0.85} />
-            </mesh>
-          );
-        })}
-        {/* Arching fronds */}
-        {Array.from({ length: frondCount }).map((_, i) => {
-          const yaw = (i / frondCount) * Math.PI * 2 + (i % 2) * 0.12;
-          const pitch = i % 2 === 0 ? -0.16 : -0.44;
-          const frondScale = i % 2 === 0 ? 1.05 : 0.86;
-          return (
-            <mesh
-              key={i}
-              geometry={frondGeo}
-              rotation={[pitch, yaw, 0]}
-              scale={[frondScale, frondScale, frondScale]}
-              castShadow
-            >
-              <meshStandardMaterial
-                color={i % 2 === 0 ? '#37a85c' : '#58cf70'}
-                roughness={0.58}
-                side={THREE.DoubleSide}
-              />
-            </mesh>
-          );
-        })}
-      </group>
+    <group ref={ref} position={position} rotation={[0, rotationY, 0]}>
+      <primitive object={obj} />
     </group>
   );
 }
 
-/** Articulated stylized T-Rex overlooking the bay from the volcanic ridge */
-function TRex() {
-  const headRef = useRef<THREE.Group>(null);
-  const jawRef = useRef<THREE.Group>(null);
-  const tailRef = useRef<THREE.Group>(null);
-  const bodyRef = useRef<THREE.Group>(null);
+/** Real Poly Haven photogrammetry coastal boulders (CC0) */
+function RealBoulders() {
+  const { scene } = useGLTF(MODEL_URLS.rock);
+  const rocks = useMemo(() => {
+    const spots: Array<[number, number, number, number]> = [
+      [3.15, 2.35, 0.85, 0.5],
+      [4.75, 1.35, 1.1, 1.4],
+      [3.65, -0.5, 0.82, 2.1],
+      [-2.95, 2.85, 0.78, 0.8],
+      [-5.1, -0.95, 1.05, 1.7],
+      [1.35, 2.65, 0.62, 0.2],
+      [-0.75, 0.85, 0.68, 2.6],
+      [1.6, -2.15, 0.95, 1.1],
+    ];
+    return spots.map(([x, z, h, rot]) => {
+      const clone = scene.clone(true);
+      clone.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(clone);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const s = h / Math.max(0.001, size.y);
+      clone.scale.setScalar(s);
+      clone.position.set(-center.x * s, -box.min.y * s, -center.z * s);
+      clone.traverse((child) => {
+        if (child instanceof THREE.Mesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+      return {
+        obj: clone,
+        pos: [x, mainIslandHeight(x, z) - 0.3 * h, z] as [number, number, number],
+        rot,
+      };
+    });
+  }, [scene]);
 
+  return (
+    <group>
+      {rocks.map((r, i) => (
+        <group key={i} position={r.pos} rotation={[0, r.rot, 0]}>
+          <primitive object={r.obj} />
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Real Poly Haven photogrammetry tropical ferns (CC0) */
+function RealFerns() {
+  const { scene } = useGLTF(MODEL_URLS.fern);
+  const ferns = useMemo(() => {
+    const spots: Array<[number, number, number, number]> = [
+      [-2.75, 1.1, 0.78, 0.3],
+      [-3.7, 0.9, 0.85, 1.7],
+      [-3.9, -0.5, 0.72, 2.8],
+      [-1.95, 1.85, 0.62, 0.9],
+      [2.6, 1.8, 0.8, 2.2],
+      [3.35, 0.5, 0.7, 1.1],
+      [1.95, -1.75, 0.76, 3.0],
+      [-2.05, -2.0, 0.7, 0.5],
+      [4.75, 2.05, 0.68, 2.4],
+      [-4.65, 1.5, 0.65, 1.4],
+    ];
+    return spots.map(([x, z, h, rot]) => {
+      const clone = scene.clone(true);
+      clone.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(clone);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const s = h / Math.max(0.001, size.y);
+      clone.scale.setScalar(s);
+      clone.position.set(-center.x * s, -box.min.y * s, -center.z * s);
+      clone.traverse((child) => {
+        if (child instanceof THREE.Mesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+          if (child.material instanceof THREE.MeshStandardMaterial) {
+            child.material.side = THREE.DoubleSide;
+          }
+        }
+      });
+      return {
+        obj: clone,
+        pos: [x, mainIslandHeight(x, z) - 0.08, z] as [number, number, number],
+        rot,
+      };
+    });
+  }, [scene]);
+
+  return (
+    <group>
+      {ferns.map((f, i) => (
+        <group key={i} position={f.pos} rotation={[0, f.rot, 0]}>
+          <primitive object={f.obj} />
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Real CC0 PBR T-Rex perched majestically on the sunlit right cliff ridge */
+function RealTRex() {
+  const model = useNormalizedModel(MODEL_URLS.trex, 2.55, { envIntensity: 0.62, roughnessBoost: 1.08 });
+  const ref = useRef<THREE.Group>(null);
   const pos = useMemo<[number, number, number]>(() => {
-    const x = 4.05;
+    const x = 4.35;
+    const z = 1.1;
+    return [x, mainIslandHeight(x, z) - 0.08, z];
+  }, []);
+
+  useFrame((state) => {
+    if (!ref.current) return;
+    const t = state.clock.elapsedTime;
+    // Subtle organic breathing + watchful sway
+    ref.current.rotation.y = -1.78 + Math.sin(t * 0.45) * 0.09;
+    ref.current.scale.set(1 + Math.sin(t * 1.8) * 0.008, 1 + Math.sin(t * 1.8) * 0.012, 1);
+  });
+
+  return (
+    <group ref={ref} position={pos} rotation={[0, -1.78, 0]}>
+      <primitive object={model} />
+    </group>
+  );
+}
+
+/** Real CC0 museum-grade PBR Triceratops grazing by the left coastal palms & ferns */
+function RealTriceratops() {
+  const model = useNormalizedModel(MODEL_URLS.triceratops, 1.56, { envIntensity: 0.68, roughnessBoost: 1.05 });
+  const ref = useRef<THREE.Group>(null);
+  const pos = useMemo<[number, number, number]>(() => {
+    const x = -4.1;
     const z = 1.25;
-    return [x, mainIslandHeight(x, z) - 0.04, z];
+    return [x, mainIslandHeight(x, z) - 0.08, z];
   }, []);
 
   useFrame((state) => {
+    if (!ref.current) return;
     const t = state.clock.elapsedTime;
-    if (bodyRef.current) {
-      bodyRef.current.position.y = Math.sin(t * 1.9) * 0.028;
-    }
-    if (headRef.current) {
-      headRef.current.rotation.y = Math.sin(t * 0.65) * 0.22;
-      headRef.current.rotation.z = Math.sin(t * 1.0) * 0.04;
-    }
-    if (jawRef.current) {
-      // Periodic dramatic open-mouth roar silhouette
-      const roarCycle = Math.max(0, Math.sin(t * 0.55 - 0.8));
-      jawRef.current.rotation.x = 0.08 + Math.pow(roarCycle, 3) * 0.34;
-    }
-    if (tailRef.current) {
-      tailRef.current.rotation.y = Math.sin(t * 1.3) * 0.14;
-    }
+    ref.current.rotation.y = 1.02 + Math.sin(t * 0.35 + 1.2) * 0.08;
+    ref.current.scale.setScalar(1 + Math.sin(t * 1.5) * 0.008);
   });
 
-  const skin = '#7b8052';
-  const belly = '#bfb47c';
-  const ridge = '#484f31';
-
   return (
-    <group position={pos} rotation={[0, -2.02, 0]} scale={0.9}>
-      <group ref={bodyRef}>
-        {/* Torso */}
-        <mesh position={[0, 1.35, 0]} rotation={[0.26, 0, 0]} scale={[0.92, 0.98, 1.48]} castShadow>
-          <boxGeometry args={[0.85, 0.95, 1.15]} />
-          <meshStandardMaterial color={skin} roughness={0.72} />
-        </mesh>
-        {/* Warm belly underside */}
-        <mesh position={[0, 1.02, 0.08]} rotation={[0.28, 0, 0]} scale={[0.76, 0.42, 1.3]}>
-          <boxGeometry args={[0.8, 0.6, 1.05]} />
-          <meshStandardMaterial color={belly} roughness={0.8} />
-        </mesh>
-        {/* Dorsal spines */}
-        {[-0.45, -0.1, 0.25, 0.6].map((zOff, i) => (
-          <mesh key={i} position={[0, 1.84 + i * 0.06, zOff]} rotation={[-0.25, 0, 0]}>
-            <coneGeometry args={[0.09, 0.26, 4]} />
-            <meshStandardMaterial color={ridge} roughness={0.75} />
-          </mesh>
-        ))}
-
-        {/* Tail */}
-        <group ref={tailRef} position={[0, 1.28, -0.85]}>
-          <mesh position={[0, 0.04, -0.55]} rotation={[0.06, 0, 0]} castShadow>
-            <boxGeometry args={[0.56, 0.56, 1.15]} />
-            <meshStandardMaterial color={skin} roughness={0.74} />
-          </mesh>
-          <mesh position={[0, 0.14, -1.42]} rotation={[0.1, 0, 0]} castShadow>
-            <boxGeometry args={[0.36, 0.36, 0.9]} />
-            <meshStandardMaterial color={skin} roughness={0.76} />
-          </mesh>
-          <mesh position={[0, 0.24, -2.1]} rotation={[0.12, 0, 0]} castShadow>
-            <coneGeometry args={[0.18, 0.78, 4]} />
-            <meshStandardMaterial color={ridge} roughness={0.78} />
-          </mesh>
-        </group>
-
-        {/* Neck & articulated head */}
-        <group position={[0, 1.65, 0.72]}>
-          <mesh position={[0, 0.38, 0.32]} rotation={[-0.55, 0, 0]} castShadow>
-            <boxGeometry args={[0.58, 0.85, 0.62]} />
-            <meshStandardMaterial color={skin} roughness={0.7} />
-          </mesh>
-
-          <group ref={headRef} position={[0, 0.76, 0.58]}>
-            {/* Upper skull */}
-            <mesh position={[0, 0.1, 0.42]} castShadow>
-              <boxGeometry args={[0.62, 0.48, 0.92]} />
-              <meshStandardMaterial color={skin} roughness={0.68} />
-            </mesh>
-            {/* Snout */}
-            <mesh position={[0, 0.08, 0.98]} castShadow>
-              <boxGeometry args={[0.48, 0.36, 0.44]} />
-              <meshStandardMaterial color={skin} roughness={0.7} />
-            </mesh>
-            {/* Brow crests */}
-            {[-0.24, 0.24].map((xOff, i) => (
-              <mesh key={i} position={[xOff, 0.34, 0.36]}>
-                <boxGeometry args={[0.16, 0.1, 0.46]} />
-                <meshStandardMaterial color={ridge} roughness={0.75} />
-              </mesh>
-            ))}
-            {/* Amber glowing eyes */}
-            {[-0.31, 0.31].map((xOff, i) => (
-              <mesh key={i} position={[xOff, 0.16, 0.5]}>
-                <sphereGeometry args={[0.055, 8, 8]} />
-                <meshStandardMaterial color="#ffe08a" emissive="#ff9f1c" emissiveIntensity={1.6} />
-              </mesh>
-            ))}
-            {/* Upper teeth */}
-            {[-0.18, -0.06, 0.06, 0.18].map((xOff, i) => (
-              <mesh key={i} position={[xOff, -0.14, 0.96]} rotation={[Math.PI, 0, 0]}>
-                <coneGeometry args={[0.032, 0.11, 4]} />
-                <meshStandardMaterial color="#f8f4e8" roughness={0.4} />
-              </mesh>
-            ))}
-            {/* Hinged lower jaw */}
-            <group ref={jawRef} position={[0, -0.12, 0.2]}>
-              <mesh position={[0, -0.08, 0.48]} castShadow>
-                <boxGeometry args={[0.44, 0.16, 0.88]} />
-                <meshStandardMaterial color={belly} roughness={0.78} />
-              </mesh>
-            </group>
-          </group>
-        </group>
-
-        {/* Tiny iconic forearms */}
-        {[-0.4, 0.4].map((xOff, i) => (
-          <group key={i} position={[xOff, 1.28, 0.72]} rotation={[0.55, 0, i === 0 ? -0.15 : 0.15]}>
-            <mesh position={[0, -0.18, 0.1]}>
-              <boxGeometry args={[0.12, 0.32, 0.12]} />
-              <meshStandardMaterial color={skin} roughness={0.74} />
-            </mesh>
-            <mesh position={[0, -0.32, 0.22]} rotation={[0.75, 0, 0]}>
-              <boxGeometry args={[0.09, 0.22, 0.09]} />
-              <meshStandardMaterial color={belly} roughness={0.74} />
-            </mesh>
-          </group>
-        ))}
-      </group>
-
-      {/* Muscular hind legs grounded on the cliff */}
-      {[-0.48, 0.48].map((xOff, i) => (
-        <group key={i} position={[xOff, 1.05, -0.12]}>
-          {/* Thigh */}
-          <mesh position={[0, -0.18, -0.06]} rotation={[0.18, 0, 0]} castShadow>
-            <boxGeometry args={[0.38, 0.72, 0.48]} />
-            <meshStandardMaterial color={skin} roughness={0.74} />
-          </mesh>
-          {/* Shin */}
-          <mesh position={[0, -0.68, -0.12]} rotation={[-0.22, 0, 0]} castShadow>
-            <boxGeometry args={[0.24, 0.56, 0.28]} />
-            <meshStandardMaterial color={skin} roughness={0.74} />
-          </mesh>
-          {/* Foot + claws */}
-          <mesh position={[0, -0.98, 0.08]} castShadow>
-            <boxGeometry args={[0.34, 0.14, 0.52]} />
-            <meshStandardMaterial color={ridge} roughness={0.8} />
-          </mesh>
-        </group>
-      ))}
+    <group ref={ref} position={pos} rotation={[0, 1.02, 0]}>
+      <primitive object={model} />
     </group>
   );
 }
 
-/** Peaceful stylized Triceratops grazing on the left palm terrace */
-function Triceratops() {
-  const headRef = useRef<THREE.Group>(null);
+/** Real CC0 PBR Brachiosaurus silhouetted gracefully behind the tropical treeline */
+function RealBrachiosaurus() {
+  const model = useNormalizedModel(MODEL_URLS.brachiosaurus, 3.25, { envIntensity: 0.62, roughnessBoost: 1.08 });
+  const ref = useRef<THREE.Group>(null);
   const pos = useMemo<[number, number, number]>(() => {
-    const x = -4.25;
-    const z = 0.75;
-    return [x, mainIslandHeight(x, z) - 0.04, z];
+    const x = -1.9;
+    const z = -1.75;
+    return [x, mainIslandHeight(x, z) - 0.14, z];
   }, []);
 
   useFrame((state) => {
-    if (!headRef.current) return;
+    if (!ref.current) return;
     const t = state.clock.elapsedTime;
-    headRef.current.rotation.x = 0.12 + Math.sin(t * 0.8) * 0.1;
-    headRef.current.rotation.y = Math.sin(t * 0.5) * 0.18;
+    ref.current.rotation.y = 0.65 + Math.sin(t * 0.28) * 0.07;
   });
 
-  const hide = '#3c8078';
-  const accent = '#24524e';
-  const horn = '#f5ead0';
-
   return (
-    <group position={pos} rotation={[0, 1.15, 0]} scale={0.58}>
-      {/* Barrel body */}
-      <mesh position={[0, 0.95, 0]} scale={[1.0, 0.88, 1.5]} castShadow>
-        <boxGeometry args={[1.05, 0.95, 1.15]} />
-        <meshStandardMaterial color={hide} roughness={0.75} />
-      </mesh>
-      {/* Tail */}
-      <mesh position={[0, 0.85, -1.1]} rotation={[-0.25, 0, 0]} castShadow>
-        <coneGeometry args={[0.28, 1.05, 6]} />
-        <meshStandardMaterial color={hide} roughness={0.75} />
-      </mesh>
-      {/* Legs */}
-      {[
-        [-0.38, 0.5, 0.45],
-        [0.38, 0.5, 0.45],
-        [-0.38, 0.5, -0.48],
-        [0.38, 0.5, -0.48],
-      ].map(([lx, ly, lz], i) => (
-        <mesh key={i} position={[lx, ly, lz]} castShadow>
-          <boxGeometry args={[0.28, 0.95, 0.3]} />
-          <meshStandardMaterial color={accent} roughness={0.8} />
-        </mesh>
-      ))}
-      {/* Frill + horned head */}
-      <group ref={headRef} position={[0, 1.02, 0.88]}>
-        {/* Decorative frill shield */}
-        <mesh position={[0, 0.25, -0.02]} rotation={[-0.32, 0, 0]} castShadow>
-          <cylinderGeometry args={[0.74, 0.52, 0.16, 8]} />
-          <meshStandardMaterial color="#ff7a59" roughness={0.62} />
-        </mesh>
-        {/* Inner frill crest */}
-        <mesh position={[0, 0.28, 0.04]} rotation={[-0.32, 0, 0]}>
-          <cylinderGeometry args={[0.56, 0.4, 0.14, 8]} />
-          <meshStandardMaterial color={accent} roughness={0.72} />
-        </mesh>
-        {/* Head */}
-        <mesh position={[0, -0.02, 0.42]} castShadow>
-          <boxGeometry args={[0.56, 0.46, 0.72]} />
-          <meshStandardMaterial color={hide} roughness={0.72} />
-        </mesh>
-        {/* Two brow horns */}
-        {[-0.22, 0.22].map((hx, i) => (
-          <mesh key={i} position={[hx, 0.26, 0.55]} rotation={[1.05, 0, i === 0 ? 0.14 : -0.14]}>
-            <coneGeometry args={[0.065, 0.68, 6]} />
-            <meshStandardMaterial color={horn} roughness={0.42} />
-          </mesh>
-        ))}
-        {/* Nose horn */}
-        <mesh position={[0, 0.14, 0.72]} rotation={[0.55, 0, 0]}>
-          <coneGeometry args={[0.055, 0.3, 6]} />
-          <meshStandardMaterial color={horn} roughness={0.42} />
-        </mesh>
-      </group>
+    <group ref={ref} position={pos} rotation={[0, 0.65, 0]}>
+      <primitive object={model} />
     </group>
   );
 }
 
-/** Graceful flapping Pteranodons circling the glowing Obelisk */
-function PteranodonFlock() {
+/** Real CC0 PBR Pterodactyls gliding gracefully around the Obelisk & sunset sun */
+function RealPterodactylFlock() {
+  const { scene } = useGLTF(MODEL_URLS.pterodactyl);
   const configs = useMemo(
     () => [
-      { radius: 7.4, height: 8.6, speed: 0.34, phase: 0.2, tilt: 0.12, scale: 0.72, color: '#5c3c4f' },
-      { radius: 9.8, height: 10.4, speed: -0.25, phase: 2.1, tilt: -0.08, scale: 0.58, color: '#45324a' },
-      { radius: 6.2, height: 7.1, speed: 0.42, phase: 4.0, tilt: 0.16, scale: 0.52, color: '#6b4252' },
-      { radius: 11.4, height: 9.4, speed: 0.21, phase: 5.4, tilt: -0.12, scale: 0.62, color: '#3b2c44' },
+      { radius: 8.2, height: 8.8, speed: 0.3, phase: 0.3, heightScale: 1.05 },
+      { radius: 10.6, height: 10.2, speed: -0.22, phase: 2.1, heightScale: 0.85 },
+      { radius: 6.8, height: 7.4, speed: 0.36, phase: 4.1, heightScale: 0.78 },
+      { radius: 12.2, height: 9.5, speed: 0.19, phase: 5.2, heightScale: 0.92 },
     ],
     [],
   );
 
+  const models = useMemo(() => {
+    return configs.map((c) => {
+      const clone = scene.clone(true);
+      clone.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(clone);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const s = c.heightScale / Math.max(0.001, size.y);
+      clone.scale.setScalar(s);
+      clone.position.set(-center.x * s, -center.y * s, -center.z * s);
+      clone.traverse((child) => {
+        if (child instanceof THREE.Mesh) {
+          child.castShadow = false;
+        }
+      });
+      return { ...c, obj: clone };
+    });
+  }, [scene, configs]);
+
   return (
     <group>
-      {configs.map((cfg, i) => (
-        <Pteranodon key={i} {...cfg} />
+      {models.map((m, i) => (
+        <GlidingPtero key={i} {...m} />
       ))}
     </group>
   );
 }
 
-function Pteranodon({
+function GlidingPtero({
+  obj,
   radius,
   height,
   speed,
   phase,
-  tilt,
-  scale,
-  color,
 }: {
+  obj: THREE.Object3D;
   radius: number;
   height: number;
   speed: number;
   phase: number;
-  tilt: number;
-  scale: number;
-  color: string;
 }) {
-  const groupRef = useRef<THREE.Group>(null);
-  const leftWingRef = useRef<THREE.Group>(null);
-  const rightWingRef = useRef<THREE.Group>(null);
+  const ref = useRef<THREE.Group>(null);
 
   useFrame((state) => {
+    if (!ref.current) return;
     const t = state.clock.elapsedTime * speed + phase;
     const x = Math.cos(t) * radius;
-    const z = Math.sin(t) * radius * 0.78 - 1.2;
-    const y = height + Math.sin(t * 2.0) * 0.55;
+    const z = Math.sin(t) * radius * 0.75 - 1.4;
+    const y = height + Math.sin(t * 2.0) * 0.52;
+    ref.current.position.set(x, y, z);
 
-    if (groupRef.current) {
-      groupRef.current.position.set(x, y, z);
-      // Face travel tangent
-      const nx = Math.cos(t + Math.sign(speed) * 0.05) * radius;
-      const nz = Math.sin(t + Math.sign(speed) * 0.05) * radius * 0.78 - 1.2;
-      groupRef.current.lookAt(nx, y, nz);
-      groupRef.current.rotation.z += tilt + Math.sin(t) * 0.14;
-    }
-
-    const flap = Math.sin(state.clock.elapsedTime * 5.2 + phase * 3.0) * 0.44;
-    if (leftWingRef.current) leftWingRef.current.rotation.z = flap;
-    if (rightWingRef.current) rightWingRef.current.rotation.z = -flap;
+    const nx = Math.cos(t + Math.sign(speed) * 0.08) * radius;
+    const nz = Math.sin(t + Math.sign(speed) * 0.08) * radius * 0.75 - 1.4;
+    ref.current.lookAt(nx, y, nz);
+    // Natural soaring bank + subtle gentle wing-flap roll/bounce
+    ref.current.rotation.z += Math.sin(t) * 0.16;
+    const flapScale = 1 + Math.sin(state.clock.elapsedTime * 3.4 + phase * 2.0) * 0.12;
+    ref.current.scale.set(1, flapScale, 1);
   });
 
   return (
-    <group ref={groupRef} scale={scale}>
-      {/* Sleek body */}
-      <mesh rotation={[Math.PI / 2, 0, 0]}>
-        <coneGeometry args={[0.2, 0.95, 5]} />
-        <meshStandardMaterial color={color} roughness={0.65} />
-      </mesh>
-      {/* Head crest & long beak */}
-      <mesh position={[0, 0.08, 0.58]} rotation={[Math.PI / 2, 0, 0]}>
-        <coneGeometry args={[0.1, 0.72, 4]} />
-        <meshStandardMaterial color="#ff7a59" roughness={0.58} />
-      </mesh>
-      <mesh position={[0, 0.24, 0.2]} rotation={[-0.75, 0, 0]}>
-        <coneGeometry args={[0.09, 0.65, 4]} />
-        <meshStandardMaterial color="#3b2238" roughness={0.65} />
-      </mesh>
-      {/* Left wing */}
-      <group ref={leftWingRef} position={[0.12, 0, 0.05]}>
-        <mesh position={[0.72, 0, -0.05]} rotation={[0, -0.15, 0]}>
-          <boxGeometry args={[1.45, 0.04, 0.44]} />
-          <meshStandardMaterial color={color} roughness={0.62} />
-        </mesh>
-        <mesh position={[1.7, 0, -0.18]} rotation={[0, -0.35, 0]}>
-          <boxGeometry args={[0.75, 0.03, 0.24]} />
-          <meshStandardMaterial color="#a8556f" roughness={0.6} />
-        </mesh>
-      </group>
-      {/* Right wing */}
-      <group ref={rightWingRef} position={[-0.12, 0, 0.05]}>
-        <mesh position={[-0.72, 0, -0.05]} rotation={[0, 0.15, 0]}>
-          <boxGeometry args={[1.45, 0.04, 0.44]} />
-          <meshStandardMaterial color={color} roughness={0.62} />
-        </mesh>
-        <mesh position={[-1.7, 0, -0.18]} rotation={[0, 0.35, 0]}>
-          <boxGeometry args={[0.75, 0.03, 0.24]} />
-          <meshStandardMaterial color="#a8556f" roughness={0.6} />
-        </mesh>
-      </group>
+    <group ref={ref}>
+      <primitive object={obj} />
     </group>
   );
 }
 
-/** Cozy flickering campfire on the sandy cove */
-function BeachCampfire() {
-  const flameRef = useRef<THREE.Mesh>(null);
+/** Real CC0 PBR stone-ringed campfire on the sandy cove with flickering real light */
+function RealCampfire() {
+  const model = useNormalizedModel(MODEL_URLS.campfire, 0.72, { envIntensity: 0.9 });
   const lightRef = useRef<THREE.PointLight>(null);
 
   const pos = useMemo<[number, number, number]>(() => {
     const x = -1.65;
-    const z = 2.65;
-    return [x, Math.max(0.28, mainIslandHeight(x, z)), z];
+    const z = 2.85;
+    return [x, Math.max(0.22, mainIslandHeight(x, z)) - 0.14, z];
   }, []);
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
-    const flicker = 0.88 + Math.sin(t * 11) * 0.08 + Math.cos(t * 17) * 0.06;
-    if (flameRef.current) {
-      flameRef.current.scale.set(flicker, 0.9 + Math.sin(t * 9) * 0.18, flicker);
-    }
     if (lightRef.current) {
-      lightRef.current.intensity = 2.8 + Math.sin(t * 12) * 0.65;
+      lightRef.current.intensity = 4.2 + Math.sin(t * 11) * 0.7 + Math.cos(t * 17) * 0.45;
     }
   });
 
   return (
     <group position={pos}>
-      {[0, 1, 2, 3, 4, 5].map((i) => {
-        const a = (i / 6) * Math.PI * 2;
-        return (
-          <mesh key={i} position={[Math.cos(a) * 0.28, 0.05, Math.sin(a) * 0.28]}>
-            <dodecahedronGeometry args={[0.09, 0]} />
-            <meshStandardMaterial color="#4a4e69" roughness={0.9} />
-          </mesh>
-        );
-      })}
-      {/* Driftwood logs */}
-      <mesh rotation={[0, 0.4, Math.PI / 2.2]} position={[0, 0.08, 0]}>
-        <cylinderGeometry args={[0.04, 0.05, 0.46, 6]} />
-        <meshStandardMaterial color="#5c3a21" roughness={0.92} />
-      </mesh>
-      <mesh rotation={[0, -0.8, Math.PI / 2.2]} position={[0, 0.09, 0]}>
-        <cylinderGeometry args={[0.04, 0.045, 0.44, 6]} />
-        <meshStandardMaterial color="#4f311b" roughness={0.92} />
-      </mesh>
-      {/* Flame */}
-      <mesh ref={flameRef} position={[0, 0.24, 0]}>
-        <coneGeometry args={[0.14, 0.36, 6]} />
-        <meshBasicMaterial color="#ffb347" transparent opacity={0.92} />
-      </mesh>
-      <pointLight ref={lightRef} position={[0, 0.55, 0]} color="#ff8c42" intensity={3} distance={6.5} decay={2} />
+      <primitive object={model} />
+      <pointLight ref={lightRef} position={[0, 0.65, 0]} color="#ff8e42" intensity={4.2} distance={8} decay={2} />
     </group>
   );
 }
 
-/** Scattered volcanic rocks for terrain silhouette detail */
-function Rocks() {
-  const rocks = useMemo(() => {
-    const spots: Array<[number, number, number, number]> = [
-      [3.1, 2.2, 0.52, 0.6],
-      [4.95, 0.45, 0.68, 1.3],
-      [3.3, -0.65, 0.42, 2.1],
-      [-2.9, 2.7, 0.48, 0.8],
-      [-4.9, -1.2, 0.58, 1.7],
-      [1.45, 2.35, 0.36, 0.2],
-      [-0.9, 0.6, 0.4, 2.6],
-      [1.7, -2.5, 0.62, 1.1],
-    ];
-    return spots.map(([x, z, s, rot]) => ({
-      pos: [x, mainIslandHeight(x, z) - 0.12 * s, z] as [number, number, number],
-      scale: s,
-      rot,
-    }));
-  }, []);
-
-  return (
-    <group>
-      {rocks.map((r, i) => (
-        <mesh key={i} position={r.pos} rotation={[r.rot * 0.4, r.rot, r.rot * 0.2]} scale={[r.scale * 1.25, r.scale * 0.82, r.scale]} castShadow receiveShadow>
-          <dodecahedronGeometry args={[0.72, 0]} />
-          <meshStandardMaterial color={i % 2 === 0 ? '#373b52' : '#4a4352'} roughness={0.92} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-/** Stylized golden-pink sunset clouds drifting across the distant horizon */
-function SunsetClouds({ mood }: { mood: LightingMood }) {
-  const groupRef = useRef<THREE.Group>(null);
-  const topMatRef = useRef<THREE.MeshStandardMaterial>(null);
-
-  const clusters = useMemo(
-    () => [
-      { pos: [-18, 14, -36] as [number, number, number], scale: 2.1 },
-      { pos: [14, 16, -42] as [number, number, number], scale: 2.6 },
-      { pos: [-2, 19, -46] as [number, number, number], scale: 1.9 },
-      { pos: [30, 12, -30] as [number, number, number], scale: 2.0 },
-      { pos: [-32, 11, -24] as [number, number, number], scale: 1.7 },
-    ],
-    [],
-  );
-
-  useFrame((state, delta) => {
-    if (groupRef.current) {
-      groupRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.03) * 0.09;
-    }
-    if (topMatRef.current) {
-      topMatRef.current.color.lerp(new THREE.Color(MOODS[mood].cloudTop), Math.min(1, delta * 2.2));
-      topMatRef.current.emissive.lerp(new THREE.Color(MOODS[mood].cloudBottom), Math.min(1, delta * 2.2));
-    }
-  });
-
-  return (
-    <group ref={groupRef}>
-      {clusters.map((c, idx) => (
-        <group key={idx} position={c.pos} scale={c.scale}>
-          {[
-            [0, 0, 0, 1.5],
-            [-1.3, -0.25, 0.2, 1.05],
-            [1.35, -0.2, -0.1, 1.15],
-            [0.5, 0.55, 0.15, 1.0],
-          ].map(([cx, cy, cz, cr], j) => (
-            <mesh key={j} position={[cx, cy, cz]} scale={[1.25, 0.62, 0.85]}>
-              <icosahedronGeometry args={[cr, 1]} />
-              <meshStandardMaterial
-                ref={idx === 0 && j === 0 ? topMatRef : undefined}
-                color={MOODS[mood].cloudTop}
-                emissive={MOODS[mood].cloudBottom}
-                emissiveIntensity={mood === 'lagoon' ? 0.15 : 0.36}
-                roughness={0.95}
-              />
-            </mesh>
-          ))}
-        </group>
-      ))}
-    </group>
-  );
-}
-
-/** Floating soft bokeh golden sunset dust & rising cyan Obelisk energy motes */
+/** Soft radial bokeh sunset particles drifting across the island & lagoon */
 function AmbientParticles({ mood }: { mood: LightingMood }) {
   const pointsRef = useRef<THREE.Points>(null);
 
@@ -1289,7 +1231,7 @@ function AmbientParticles({ mood }: { mood: LightingMood }) {
       const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
       grad.addColorStop(0, 'rgba(255,255,255,1)');
       grad.addColorStop(0.28, 'rgba(255,244,214,0.8)');
-      grad.addColorStop(0.65, 'rgba(255,214,153,0.18)');
+      grad.addColorStop(0.65, 'rgba(255,214,153,0.16)');
       grad.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, size, size);
@@ -1301,10 +1243,10 @@ function AmbientParticles({ mood }: { mood: LightingMood }) {
 
   const positions = useMemo(() => {
     const rand = seededRandom(42077);
-    const count = 88;
+    const count = 82;
     const arr = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      const r = 1.4 + rand() * 10.5;
+      const r = 1.6 + rand() * 11;
       const theta = rand() * Math.PI * 2;
       arr[i * 3] = Math.cos(theta) * r;
       arr[i * 3 + 1] = 1.2 + rand() * 10.2;
@@ -1317,8 +1259,8 @@ function AmbientParticles({ mood }: { mood: LightingMood }) {
 
   useFrame((state, delta) => {
     if (!pointsRef.current) return;
-    pointsRef.current.rotation.y += delta * 0.04;
-    pointsRef.current.position.y = Math.sin(state.clock.elapsedTime * 0.35) * 0.28;
+    pointsRef.current.rotation.y += delta * 0.035;
+    pointsRef.current.position.y = Math.sin(state.clock.elapsedTime * 0.35) * 0.25;
   });
 
   return (
@@ -1327,12 +1269,12 @@ function AmbientParticles({ mood }: { mood: LightingMood }) {
         <bufferAttribute attach="attributes-position" args={[positions, 3]} />
       </bufferGeometry>
       <pointsMaterial
-        size={0.42}
+        size={0.38}
         map={glowTexture}
         alphaMap={glowTexture}
-        color={mood === 'dusk' ? '#67e8f9' : '#ffd899'}
+        color={mood === 'dusk' ? '#67e8f9' : '#ffe2a8'}
         transparent
-        opacity={0.72}
+        opacity={0.62}
         sizeAttenuation
         depthWrite={false}
         blending={THREE.AdditiveBlending}
@@ -1341,37 +1283,46 @@ function AmbientParticles({ mood }: { mood: LightingMood }) {
   );
 }
 
-/** Smoothly crossfading scene lighting + fog + responsive camera framing */
+/** Triggers ready fade-in as soon as Suspense-loaded PBR models actually mount */
+function ReadySignal({ onReady }: { onReady: () => void }) {
+  useEffect(() => {
+    const id = requestAnimationFrame(() => onReady());
+    return () => cancelAnimationFrame(id);
+  }, [onReady]);
+  return null;
+}
+
 function IslandWorld({
   mood,
   reducedMotion,
   controlsEnabled,
+  onReady,
 }: {
   mood: LightingMood;
   reducedMotion: boolean;
   controlsEnabled: boolean;
+  onReady: () => void;
 }) {
-  const frondGeo = usePalmFrondGeometry();
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const fogRef = useRef<THREE.Fog>(null);
   const sunLightRef = useRef<THREE.DirectionalLight>(null);
+  const fillLightRef = useRef<THREE.DirectionalLight>(null);
   const hemiRef = useRef<THREE.HemisphereLight>(null);
   const rimRef = useRef<THREE.DirectionalLight>(null);
   const { scene, camera, size } = useThree();
 
-  // Keep the full island + full Obelisk spire + crystal + T-Rex framed cleanly beside hero copy
   useEffect(() => {
     const aspect = size.width / Math.max(1, size.height);
     if (camera instanceof THREE.PerspectiveCamera) {
       if (aspect < 0.65) {
         camera.fov = 54;
-        camera.position.set(0.0, 7.6, 27.2);
+        camera.position.set(0.0, 7.6, 27.6);
       } else if (aspect < 1.05) {
         camera.fov = 48;
-        camera.position.set(-0.6, 6.8, 24.5);
+        camera.position.set(-0.6, 6.8, 24.8);
       } else {
         camera.fov = 42;
-        camera.position.set(-3.2, 6.4, 22.8);
+        camera.position.set(-3.4, 6.2, 23.0);
       }
       camera.updateProjectionMatrix();
     }
@@ -1381,34 +1332,11 @@ function IslandWorld({
       } else if (aspect < 1.05) {
         controlsRef.current.target.set(-0.3, 3.6, -0.8);
       } else {
-        // Slight negative X shifts island gracefully to the right of hero typography
-        controlsRef.current.target.set(-2.3, 3.8, -0.6);
+        controlsRef.current.target.set(-2.3, 3.65, -0.6);
       }
       controlsRef.current.update();
     }
   }, [size.width, size.height, camera]);
-
-  const palms = useMemo(() => {
-    // Arranged so the Obelisk crystal & T-Rex cliff silhouette stay gloriously unobstructed
-    const spots: Array<[number, number, number, number, number, number]> = [
-      // [x, z, scale, rotY, lean, phase]
-      [-3.15, 1.55, 1.08, 0.55, 0.52, 0.0],
-      [-3.8, -0.95, 1.02, 1.4, 0.48, 1.1],
-      [-2.35, -2.7, 0.9, 2.2, 0.42, 2.3],
-      [1.85, 3.35, 0.86, -0.65, 0.58, 3.0],
-      [5.55, 1.55, 0.94, -2.4, 0.52, 4.1],
-      [2.1, -2.25, 0.92, 2.7, 0.38, 1.9],
-      [-5.15, 1.4, 0.88, 0.1, 0.55, 2.8],
-      [-0.85, 2.8, 0.66, -0.35, 0.48, 5.1],
-    ];
-    return spots.map(([x, z, scale, rotationY, lean, phase]) => ({
-      pos: [x, mainIslandHeight(x, z) - 0.12, z] as [number, number, number],
-      scale,
-      rotationY,
-      lean,
-      phase,
-    }));
-  }, []);
 
   useEffect(() => {
     scene.fog = new THREE.Fog(MOODS.sunset.fogColor, MOODS.sunset.fogNear, MOODS.sunset.fogFar);
@@ -1429,6 +1357,14 @@ function IslandWorld({
       sunLightRef.current.intensity = THREE.MathUtils.lerp(
         sunLightRef.current.intensity,
         target.sunLightIntensity,
+        k,
+      );
+    }
+    if (fillLightRef.current) {
+      fillLightRef.current.color.lerp(new THREE.Color(target.fillLightColor), k);
+      fillLightRef.current.intensity = THREE.MathUtils.lerp(
+        fillLightRef.current.intensity,
+        target.fillLightIntensity,
         k,
       );
     }
@@ -1455,7 +1391,7 @@ function IslandWorld({
       />
       <directionalLight
         ref={sunLightRef}
-        position={[-18, 12, -26]}
+        position={[-16, 13, -24]}
         color={MOODS.sunset.sunLightColor}
         intensity={MOODS.sunset.sunLightIntensity}
         castShadow
@@ -1464,6 +1400,13 @@ function IslandWorld({
         shadow-camera-right={12}
         shadow-camera-top={12}
         shadow-camera-bottom={-12}
+        shadow-bias={-0.0004}
+      />
+      <directionalLight
+        ref={fillLightRef}
+        position={[-10, 9, 18]}
+        color={MOODS.sunset.fillLightColor}
+        intensity={MOODS.sunset.fillLightIntensity}
       />
       <directionalLight
         ref={rimRef}
@@ -1471,48 +1414,37 @@ function IslandWorld({
         color={MOODS.sunset.rimColor}
         intensity={MOODS.sunset.rimIntensity}
       />
-      {/* Warm front-left sunset bounce light so beach sand, palms & dinos read richly */}
-      <directionalLight
-        position={[-10, 9, 18]}
-        color={mood === 'lagoon' ? '#fff4d4' : mood === 'dusk' ? '#e879f9' : '#ffd2a1'}
-        intensity={mood === 'dusk' ? 0.95 : 1.15}
-      />
 
       <LagoonOcean mood={mood} />
-      <MainIsland />
       <DistantIslets />
       <Obelisk mood={mood} />
-
-      {palms.map((p, i) => (
-        <PalmTree
-          key={i}
-          position={p.pos}
-          scale={p.scale}
-          rotationY={p.rotationY}
-          lean={p.lean}
-          phase={p.phase}
-          frondGeo={frondGeo}
-        />
-      ))}
-
-      <TRex />
-      <Triceratops />
-      <PteranodonFlock />
-      <BeachCampfire />
-      <Rocks />
-      <SunsetClouds mood={mood} />
       <AmbientParticles mood={mood} />
+
+      {/* Real CC0 HDRI + PBR Textured Island, Dinosaurs, Palms, Rocks, Ferns & Campfire */}
+      <Suspense fallback={null}>
+        <Environment files={MODEL_URLS.hdr} environmentIntensity={MOODS[mood].envIntensity} />
+        <MainIsland />
+        <RealPalmGrove />
+        <RealBoulders />
+        <RealFerns />
+        <RealTRex />
+        <RealTriceratops />
+        <RealBrachiosaurus />
+        <RealPterodactylFlock />
+        <RealCampfire />
+        <ReadySignal onReady={onReady} />
+      </Suspense>
 
       <OrbitControls
         ref={controlsRef}
         enabled={controlsEnabled}
-        target={[0.0, 2.55, -0.4]}
+        target={[-2.3, 3.65, -0.6]}
         enablePan={false}
         enableZoom={false}
         enableDamping
         dampingFactor={0.05}
         autoRotate={!reducedMotion}
-        autoRotateSpeed={0.32}
+        autoRotateSpeed={0.28}
         minPolarAngle={Math.PI * 0.24}
         maxPolarAngle={Math.PI * 0.465}
         rotateSpeed={0.55}
@@ -1557,23 +1489,22 @@ export function IslandScene({
     );
   }
 
-  // On phones/tablets, leave canvas non-interactive by default so vertical swipe scrolling never traps users
   const controlsEnabled = !isTouchDevice || interactiveTouch;
 
   return (
     <SceneErrorBoundary fallbackSrc={fallbackSrc} alt="Caribbean's Server Islands">
       <div className="relative h-full w-full overflow-hidden bg-[#050712]">
-        {/* Key-art backdrop visible immediately with zero black flash while WebGL warms up */}
+        {/* Key-art backdrop stays visible until ALL real 3D GLB models & HDRI finish loading */}
         <img
           src={fallbackSrc}
           alt=""
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-700 ${
-            sceneReady ? 'opacity-0' : 'opacity-75'
+          className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-1000 ${
+            sceneReady ? 'opacity-0' : 'opacity-78'
           }`}
         />
         <div
-          className={`relative h-full w-full transition-opacity duration-700 ${
+          className={`relative h-full w-full transition-opacity duration-1000 ${
             sceneReady ? 'opacity-100' : 'opacity-0'
           } ${
             controlsEnabled
@@ -1582,13 +1513,13 @@ export function IslandScene({
           }`}
         >
           <Canvas
-            shadows
+            shadows={{ type: THREE.PCFShadowMap }}
             dpr={isTouchDevice ? [1, 1.5] : [1, 1.75]}
-            camera={{ position: [-3.2, 6.4, 22.8], fov: 42, near: 0.1, far: 160 }}
+            camera={{ position: [-3.4, 6.2, 23.0], fov: 42, near: 0.1, far: 170 }}
             gl={{
               antialias: true,
               toneMapping: THREE.ACESFilmicToneMapping,
-              toneMappingExposure: 1.12,
+              toneMappingExposure: 1.08,
               powerPreference: 'default',
             }}
             style={{ touchAction: controlsEnabled ? 'none' : 'pan-y' }}
@@ -1598,13 +1529,13 @@ export function IslandScene({
                 e.preventDefault();
                 setContextLost(true);
               });
-              requestAnimationFrame(() => setSceneReady(true));
             }}
           >
             <IslandWorld
               mood={mood}
               reducedMotion={reducedMotion}
               controlsEnabled={controlsEnabled}
+              onReady={() => setSceneReady(true)}
             />
           </Canvas>
         </div>

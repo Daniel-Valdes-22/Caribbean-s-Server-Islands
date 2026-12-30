@@ -9,8 +9,13 @@ Interactive 3D website and bilingual (**English / Español**) join guide for our
 
 - **Vite + React + TypeScript**
 - **Tailwind CSS v4**
-- **React Three Fiber + Three.js + Drei** (interactive procedural 3D tropical island, glowing Obelisk, swaying palms, T-Rex, Triceratops, soaring pteranodons, campfire, animated lagoon, and Vice Sunset / Neon Dusk / Lagoon Day moods)
+- **React Three Fiber + Three.js + Drei** (interactive 3D tropical island powered by CC0 PBR dinosaurs, palms, photogrammetry boulders & ferns, sunset HDRI lighting, volumetric clouds, ocean shader, and Vice Sunset / Neon Dusk / Lagoon Day moods)
 - **Framer Motion** & **Lucide Icons**
+
+## 3D Asset Credits (All CC0 1.0 Public Domain)
+
+- Dinosaurs, palms & campfire GLB models (`public/models/*.glb`): [`mintdotgg/free-3d-models`](https://github.com/mintdotgg/free-3d-models)
+- Sunset HDRI (`sunset.hdr`), PBR sand/rock maps (`public/textures/`), coastal boulders (`rock_07`), and tropical ferns (`fern_02`): [Poly Haven](https://polyhaven.com/)
 
 ## Local Development
 

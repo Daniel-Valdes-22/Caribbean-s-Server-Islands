@@ -140,7 +140,7 @@ export default function App() {
         </div>
 
         {/* Cinematic edge vignettes preserving 3D interactivity */}
-        <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#050712]/78 via-[#050712]/28 to-transparent sm:from-[#050712]/70 sm:via-[#050712]/20" />
+        <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#050712]/80 via-[#050712]/38 to-transparent sm:from-[#050712]/72 sm:via-[#050712]/22" />
         <div className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-36 bg-gradient-to-b from-[#050712]/55 to-transparent" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-48 bg-gradient-to-t from-[#050712] via-[#050712]/55 to-transparent" />
 
